@@ -18,8 +18,27 @@ namespace KnitFlow_Api.Controllers
         {
             _orderService = orderService;
         }
+        [HttpGet]
+        public async Task<IActionResult> GetOrders(
+            [FromQuery] string? search,
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate,
+            [FromQuery] string? status,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 7)
+        {
+            var result = await _orderService.GetOrderAsync(search, startDate, endDate, status, page, pageSize);
+            return Ok(result);
+        }
 
+        [HttpGet("{orderNo}")]
+        public async Task<IActionResult> GetOrderDetails(long orderNo)
+        {
+            var details = await _orderService.GetOrderDetailsAsync(orderNo);
+            return details ==null ? NotFound("Sipariş bulunamadı.") : Ok(details);
+        }
 
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> CreateOrder(CreateOrderDto dto)
         {
@@ -28,5 +47,16 @@ namespace KnitFlow_Api.Controllers
             var(success, message, orderNo) = await _orderService.CreateOrderAsync(dto, userId);
             return success ? Ok(new {orderNo,message}) : BadRequest(message);
         }
+
+        [Authorize(Roles = "Admin")]
+        [HttpDelete("{orderNo}")]
+        public async Task<IActionResult> DeleteOrder(long orderNo)
+        {
+            var userId = long.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+            var (success, message) = await _orderService.DeleteOrderAsync(orderNo, userId);
+            return success ? Ok(new { message }) : BadRequest(new { message });
+        }
+
     }
 }
