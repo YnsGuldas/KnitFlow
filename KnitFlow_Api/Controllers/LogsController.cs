@@ -1,10 +1,12 @@
 ﻿using KnitFlow_Api.Services.LogServices;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KnitFlow_Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Roles ="Admin")]
     public class LogsController : ControllerBase
     {
         private readonly ILogsServices _logsServices;

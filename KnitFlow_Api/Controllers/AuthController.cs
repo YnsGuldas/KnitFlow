@@ -28,6 +28,7 @@ namespace KnitFlow_Api.Controllers
         }
 
         [HttpGet("banned-ips")]
+        [Authorize(Roles ="Admin")]
         public async Task<IActionResult> GetBannedIps()
         {
             var bannedIps = await _authService.GetBannedIpsAsync();
@@ -35,6 +36,7 @@ namespace KnitFlow_Api.Controllers
         }
 
         [HttpPost("unban/{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Unban(long id)
         {
             var (success, message) = await _authService.UnbanAsync(id);

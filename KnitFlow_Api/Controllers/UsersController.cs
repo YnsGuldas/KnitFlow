@@ -1,11 +1,13 @@
 ﻿using KnitFlow_Api.Dtos.UserDto;
 using KnitFlow_Api.Services.UserServices;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KnitFlow_Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Roles = "Admin")]
     public class UsersController : ControllerBase
     {
         private readonly IUserService _usersService;
