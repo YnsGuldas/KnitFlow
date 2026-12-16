@@ -23,17 +23,37 @@ namespace KnitFlow_Api.Services.ReportServices
             var activeOrders = await _context.Orders.CountAsync(o => o.Status == "Bekliyor" || o.Status == "Üretimde");
             var completedOrders = await _context.Orders.CountAsync(o => o.Status == "Tamamlandı");
             var activeOperators = await _context.Users.CountAsync(u => u.IsActive && u.Role == "Operatör");
-            var todayBags = await _context.Bags.Where(b => b.Status == "Tamamlandı" && b.CompletedAt >= todayStartUtc).ToListAsync();
+            var todayBags = await _context.Bags
+                .Include(b => b.Distribution)
+                    .ThenInclude(d => d.Order)
+                        .ThenInclude(o => o.ProductComponents)
+                .Where(b => b.Status == "Tamamlandı" && b.CompletedAt >= todayStartUtc)
+                .ToListAsync();
 
             var todayCompletedBags = todayBags.Count;
             var todayPackedQty = todayBags.Sum(b => b.ActualQty ?? 0);
 
-            var todayComponents = await _context.BagComponents.Include(bc => bc.ProductComponent).Where(bc => bc.Status == "Tamamlandı" && bc.StartedAt != null && bc.CompletedAt != null && bc.CompletedAt >= todayStartUtc).ToListAsync();
+            var ayar = await _context.WorkshopSettings.OrderBy(s => s.SettingId).FirstOrDefaultAsync();
+            double makineSayisi = ayar != null ? ayar.MachineCount : 8;
 
+            double hedefDakika = 0;
+            double gercekDakika = 0;
 
-            double targetMinutes = todayComponents.Sum(bc => (bc.ActualQty ?? bc.PlannedQty) * bc.ProductComponent.ComponentTime);
-            double actualMinutes = todayComponents.Sum(bc => (bc.CompletedAt!.Value - bc.StartedAt!.Value).TotalMinutes);
-            double shiftEfficiency = actualMinutes > 0 ? Math.Round((targetMinutes / actualMinutes) * 100, 1) : 0;
+            foreach (var cuval in todayBags)
+            {
+                if (cuval.StartedAt == null || cuval.CompletedAt == null)
+                    continue;
+
+                double kompleDk = cuval.Distribution.Order.ProductComponents
+                    .Sum(pc => pc.Multiplier * pc.ComponentTime);
+
+                int adet = cuval.ActualQty ?? cuval.PlannedQty;
+
+                hedefDakika += (adet * kompleDk) / makineSayisi;
+                gercekDakika += (cuval.CompletedAt.Value - cuval.StartedAt.Value).TotalMinutes;
+            }
+
+            double shiftEfficiency = gercekDakika > 0 ? Math.Round((hedefDakika / gercekDakika) * 100, 1) : 0;
 
             var closedBags = await _context.Bags
                 .Include(b => b.Distribution)
@@ -131,25 +151,10 @@ namespace KnitFlow_Api.Services.ReportServices
             var completedOrderCount = await _context.Orders.CountAsync(o => o.Status == "Tamamlandı");
             var remainingBagCount = await _context.Bags.CountAsync(b => b.Status != "Tamamlandı" && (!orderNo.HasValue || b.Distribution.OrderId == orderNo.Value));
 
-            var compQuery = _context.BagComponents
-                .Include(bc => bc.ProductComponent)
-                .Include(bc => bc.Bag).ThenInclude(b => b.Distribution)
-                .Where(bc => bc.Status == "Tamamlandı" && bc.StartedAt != null && bc.CompletedAt != null);
-
-            if (minDate.HasValue)
-            {
-                compQuery = compQuery.Where(bc => bc.CompletedAt >= minDate.Value);
-            }
-
-            if (orderNo.HasValue)
-            {
-                compQuery = compQuery.Where(bc => bc.Bag.Distribution.OrderId == orderNo.Value);
-            }
-
-            var completedComponents = await compQuery.ToListAsync();
-
             var bagQuery = _context.Bags
-                .Include(b => b.Distribution).ThenInclude(d => d.Order)
+                .Include(b => b.Distribution)
+                    .ThenInclude(d => d.Order)
+                        .ThenInclude(o => o.ProductComponents)
                 .Include(b => b.CompletedByNavigation)
                 .Where(b => b.Status == "Tamamlandı" && b.CompletedAt != null);
 
@@ -165,14 +170,31 @@ namespace KnitFlow_Api.Services.ReportServices
 
             var completedBags = await bagQuery.ToListAsync();
 
+            var ayar = await _context.WorkshopSettings.OrderBy(s => s.SettingId).FirstOrDefaultAsync();
+            double makineSayisi = ayar != null ? ayar.MachineCount : 8;
 
-            double targetMin = completedComponents.Sum(bc => (bc.ActualQty ?? bc.PlannedQty) * bc.ProductComponent.ComponentTime);
-            double actualMin = completedComponents.Sum(bc => (bc.CompletedAt!.Value - bc.StartedAt!.Value).TotalMinutes);
+            double targetMin = 0;
+            double actualMin = 0;
+            int timedCount = 0;
+
+            foreach (var cuval in completedBags)
+            {
+                if (cuval.StartedAt == null || cuval.CompletedAt == null)
+                    continue;
+
+                double kompleDk = cuval.Distribution.Order.ProductComponents
+                    .Sum(pc => pc.Multiplier * pc.ComponentTime);
+
+                int adet = cuval.ActualQty ?? cuval.PlannedQty;
+
+                targetMin += (adet * kompleDk) / makineSayisi;
+                actualMin += (cuval.CompletedAt.Value - cuval.StartedAt.Value).TotalMinutes;
+                timedCount++;
+            }
+
             double efficiency = actualMin > 0 ? Math.Round((targetMin / actualMin) * 100, 1) : 0;
-
-            int bagCount = completedBags.Count;
-            double avgTargetBagMin = bagCount > 0 ? Math.Round(targetMin / bagCount, 1) : 0;
-            double avgActualBagMin = bagCount > 0 ? Math.Round(actualMin / bagCount, 1) : 0;
+            double avgTargetBagMin = timedCount > 0 ? Math.Round(targetMin / timedCount, 1) : 0;
+            double avgActualBagMin = timedCount > 0 ? Math.Round(actualMin / timedCount, 1) : 0;
 
             var mlQuery = _context.MlPredictions.Include(p => p.Order).AsQueryable();
             if (orderNo.HasValue)

@@ -34,6 +34,7 @@ public partial class KnitFlowContext : DbContext
     public virtual DbSet<ProductComponent> ProductComponents { get; set; }
 
     public virtual DbSet<User> Users { get; set; }
+    public virtual DbSet<WorkshopSetting> WorkshopSettings { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -190,6 +191,15 @@ public partial class KnitFlowContext : DbContext
                 .HasMaxLength(20)
                 .HasDefaultValueSql("'Operatör'::character varying");
             entity.Property(e => e.UserName).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<WorkshopSetting>(entity =>
+        {
+            entity.HasKey(e => e.SettingId).HasName("WorkshopSettings_pkey");
+            entity.ToTable("WorkshopSettings");
+            entity.Property(e => e.MachineCount).HasDefaultValue(8);
+            entity.Property(e => e.DailyWorkHours).HasPrecision(4, 1).HasDefaultValue(23.0m);
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
         });
 
         OnModelCreatingPartial(modelBuilder);

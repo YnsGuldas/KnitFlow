@@ -5,6 +5,7 @@ using KnitFlow_Api.Services.LogServices;
 using KnitFlow_Api.Services.OrderServices;
 using KnitFlow_Api.Services.PackagingServices;
 using KnitFlow_Api.Services.ReportServices;
+using KnitFlow_Api.Services.SettingsServices;
 using KnitFlow_Api.Services.UserServices;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -24,6 +25,7 @@ builder.Services.AddScoped<ILogsServices, LogServices>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IPackagingService, PackagingService>();
 builder.Services.AddScoped<IReportService,ReportService>();
+builder.Services.AddScoped<ISettingsService, SettingsService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
