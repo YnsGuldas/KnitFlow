@@ -2,19 +2,22 @@
 using KnitFlow_Api.Dtos.PackagingDto;
 using KnitFlow_Api.Entities;
 using KnitFlow_Api.Services.LogServices;
+using KnitFlow_Api.Services.MlServices;
 using Microsoft.EntityFrameworkCore;
 
 namespace KnitFlow_Api.Services.PackagingServices
 {
     public class PackagingService : IPackagingService
     {
+        private readonly IMlService _mlService;
         private readonly KnitFlowContext _context;
         private readonly ILogsServices _logsServices;
 
-        public PackagingService(KnitFlowContext context, ILogsServices logsServices)
+        public PackagingService(KnitFlowContext context, ILogsServices logsServices,IMlService mlService)
         {
             _context = context;
             _logsServices = logsServices;
+            _mlService = mlService;
         }
 
         public async Task<List<ResultBagDto>> GetBagsByDistributionAsync(long distributionId)
@@ -189,6 +192,11 @@ namespace KnitFlow_Api.Services.PackagingServices
                 await _logsServices.AddLogAsync("Success", $"ORD-{order.OrderNo} ({order.OrderName}) siparişin tüm çuvalları tamamlandı!",OperatorId,order.OrderNo);
             }
 
+            if (allComponentDone)
+            {
+                await _mlService.TriggerPredictSafeAsync();
+            }
+
             return (true, allComponentDone
                 ? $"Parça ve Çuval #{bag.BagNo} tamamen tamamlandı! (Komple: {bag.ActualQty})"
                 : $"{comp.ProductComponent.ComponentName} tamamlandı.");
@@ -236,6 +244,8 @@ namespace KnitFlow_Api.Services.PackagingServices
             await _logsServices.AddLogAsync(
                 "Warning",
                 $"Yönetici yetkisi ile ORD-{order.OrderNo} / Çuval #{bag.BagNo} durumunu '{dto.NewStatus}' (Adet:{dto.ActualQty}) olarak güncellendi.",OperatorId,order.OrderNo,bag.BagId);
+
+            await _mlService.TriggerPredictSafeAsync();
 
             return (true,$"Çuval #{bag.BagNo} güncellendi.");
         }

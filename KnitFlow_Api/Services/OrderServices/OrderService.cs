@@ -4,21 +4,24 @@ using KnitFlow_Api.Dtos.Common;
 using KnitFlow_Api.Dtos.OrderDto;
 using KnitFlow_Api.Entities;
 using KnitFlow_Api.Services.LogServices;
+using KnitFlow_Api.Services.MlServices;
 using Microsoft.EntityFrameworkCore;
 
 namespace KnitFlow_Api.Services.OrderServices
 {
     public class OrderService : IOrderService
     {
+        private readonly IMlService _mlService;
         private readonly KnitFlowContext _context;
         private readonly DepperContext _depperContext;
         private readonly ILogsServices _logsServices;
 
-        public OrderService(KnitFlowContext context, DepperContext depperContext, ILogsServices logsServices)
+        public OrderService(KnitFlowContext context, DepperContext depperContext, ILogsServices logsServices,IMlService mlService)
         {
             _context = context;
             _depperContext = depperContext;
             _logsServices = logsServices;
+            _mlService = mlService;
         }
 
         public async Task<(bool Success, string Message, long? OrderNo)> CreateOrderAsync(Dtos.OrderDto.CreateOrderDto dto, long CreatedByUserId)
@@ -128,6 +131,8 @@ namespace KnitFlow_Api.Services.OrderServices
         $"Yeni sipariş oluşturdu: ORD-{order.OrderNo} - {order.CustomerName} ({totalKomple} Komple, {totalBags} Çuval, {components.Count} Bileşen)",
         CreatedByUserId,
         order.OrderNo);
+
+            await _mlService.TriggerPredictSafeAsync(); 
 
             return (true, $"ORD-{order.OrderNo} sipariş ve {totalBags} çuval başarıyla oluşturuldu.", order.OrderNo);
         }

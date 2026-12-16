@@ -201,6 +201,10 @@ namespace KnitFlow_Api.Services.ReportServices
             {
                 mlQuery = mlQuery.Where(p => p.OrderId == orderNo.Value);
             }
+            else
+            {
+                mlQuery = mlQuery.Where(p => p.Order.Status != "Tamamlandı");
+            }
 
             var allPreds = await mlQuery.ToListAsync();
             var latesPreds = allPreds

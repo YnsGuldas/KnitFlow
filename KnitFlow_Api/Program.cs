@@ -1,6 +1,7 @@
 using DotNetEnv;
 using KnitFlow_Api.Context;
 using KnitFlow_Api.Services.AuthServices;
+using KnitFlow_Api.Services.MlServices;
 using KnitFlow_Api.Services.LogServices;
 using KnitFlow_Api.Services.OrderServices;
 using KnitFlow_Api.Services.PackagingServices;
@@ -26,6 +27,8 @@ builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IPackagingService, PackagingService>();
 builder.Services.AddScoped<IReportService,ReportService>();
 builder.Services.AddScoped<ISettingsService, SettingsService>();
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<IMlService, MlService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

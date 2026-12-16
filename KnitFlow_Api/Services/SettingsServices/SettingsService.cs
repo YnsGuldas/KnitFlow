@@ -2,19 +2,22 @@
 using KnitFlow_Api.Dtos.SettingsDto;
 using KnitFlow_Api.Entities;
 using KnitFlow_Api.Services.LogServices;
+using KnitFlow_Api.Services.MlServices;
 using Microsoft.EntityFrameworkCore;
 
 namespace KnitFlow_Api.Services.SettingsServices
 {
     public class SettingsService : ISettingsService
     {
+        private readonly IMlService _mlService;
         private readonly KnitFlowContext _context;
         private readonly ILogsServices _logsServices;
 
-        public SettingsService(KnitFlowContext context, ILogsServices logsServices)
+        public SettingsService(KnitFlowContext context, ILogsServices logsServices,IMlService mlService)
         {
             _context = context;
             _logsServices = logsServices;
+            _mlService = mlService;
         }
 
         public async Task<WorkshopSettingsDto> GetSettingsAsync()
@@ -73,6 +76,8 @@ namespace KnitFlow_Api.Services.SettingsServices
                 $"Atölye ayarları güncellendi: {dto.MachineCount} makine, {dto.DailyWorkHours} saat/gün.",
                 UserId: adminUserId
             );
+
+            await _mlService.TriggerPredictSafeAsync();
 
             return (true, "Atölye ayarları başarıyla güncellendi.");
         }
