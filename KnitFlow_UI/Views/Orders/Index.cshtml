@@ -1,0 +1,348 @@
+@model KnitFlow_UI.Models.OrdersListPageViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Siparişler";
+    ViewData["TopTitle"] = "Sipariş Yönetimi";
+
+    var pageData = Model.Result;
+    var currentPage = pageData.Page;
+    if (currentPage < 1)
+    {
+        currentPage = 1;
+    }
+
+    var totalPages = pageData.TotalPages;
+    var fromRow = 0;
+    if (pageData.TotalCount > 0)
+    {
+        fromRow = ((currentPage - 1) * pageData.PageSize) + 1;
+    }
+    var toRow = Math.Min(currentPage * pageData.PageSize, pageData.TotalCount);
+    var startPage = Math.Max(1, currentPage - 2);
+    var endPage = Math.Min(totalPages, currentPage + 2);
+}
+
+@if (ViewBag.ApiWarning != null)
+{
+    <div class="alert alert-warning small mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i> @ViewBag.ApiWarning
+    </div>
+}
+
+<!-- Başlık ve Yeni Sipariş Butonu -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h4 class="fw-bold m-0 text-dark">Sipariş Listesi</h4>
+        <p class="text-muted small mb-0">Aktif üretim emirleri ve geçmişte tamamlanan tüm sipariş kayıtları</p>
+    </div>
+    <a asp-controller="Orders" asp-action="Create" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 py-2 px-3 fw-semibold">
+        <i class="bi bi-plus-lg"></i> Yeni Sipariş Oluştur
+    </a>
+</div>
+
+<!-- Filtre Formu (Dapper + SQL 7'şerli Sayfalama) -->
+<form method="get" asp-controller="Orders" asp-action="Index" id="ordersFilterForm" class="card p-3 mb-3">
+    <input type="hidden" name="page" id="orderPageInput" value="1" />
+    <input type="hidden" name="status" id="orderStatusSelect" value="@Model.Status" />
+
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-12 col-lg-5">
+            <label class="form-label small fw-bold mb-1">Sipariş / Müşteri Ara</label>
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" name="search" id="orderSearchInput" value="@Model.Search" class="form-control border-start-0" placeholder="ORD-38, müşteri veya model..." />
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-lg-2">
+            <label for="orderStartDate" class="form-label small fw-bold mb-1"><i class="bi bi-calendar-event text-primary me-1"></i>Termin Başlangıç</label>
+            <input type="date" name="startDate" id="orderStartDate" value="@Model.StartDate" class="form-control form-control-sm" />
+        </div>
+
+        <div class="col-6 col-md-4 col-lg-2">
+            <label for="orderEndDate" class="form-label small fw-bold mb-1"><i class="bi bi-calendar-check text-primary me-1"></i>Termin Bitiş</label>
+            <input type="date" name="endDate" id="orderEndDate" value="@Model.EndDate" class="form-control form-control-sm" />
+        </div>
+
+        <div class="col-12 col-md-4 col-lg-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-semibold">
+                <i class="bi bi-funnel-fill me-1"></i> Sorgula
+            </button>
+            <a asp-controller="Orders" asp-action="Index" class="btn btn-light border btn-sm px-3" title="Filtreleri Temizle">
+                <i class="bi bi-arrow-counterclockwise"></i> Sıfırla
+            </a>
+        </div>
+    </div>
+
+    <!-- Hızlı Durum Hapları -->
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-2 pt-2 border-top">
+        <div class="filter-pills-scroll pb-0">
+            @{
+                var allCls = Model.Status == "*" ? "active" : "";
+                var prodCls = Model.Status == "Üretimde" ? "active" : "";
+                var waitCls = Model.Status == "Bekliyor" ? "active" : "";
+                var doneCls = Model.Status == "Tamamlandı" ? "active" : "";
+            }
+            <button type="button" class="btn btn-sm filter-pill @allCls py-1 px-3" data-status-pill="*">
+                Tümü
+                @if (Model.Status == "*")
+                {
+                    <span class="badge bg-white text-dark ms-1 px-1 py-0">@pageData.TotalCount</span>
+                }
+            </button>
+            <button type="button" class="btn btn-sm filter-pill @prodCls py-1 px-3" data-status-pill="Üretimde">
+                <i class="bi bi-play-circle-fill text-primary me-1"></i>Üretimdekiler
+                @if (Model.Status == "Üretimde")
+                {
+                    <span class="badge bg-white text-dark ms-1 px-1 py-0">@pageData.TotalCount</span>
+                }
+            </button>
+            <button type="button" class="btn btn-sm filter-pill @waitCls py-1 px-3" data-status-pill="Bekliyor">
+                <i class="bi bi-clock-fill text-warning me-1"></i>Bekleyenler
+                @if (Model.Status == "Bekliyor")
+                {
+                    <span class="badge bg-white text-dark ms-1 px-1 py-0">@pageData.TotalCount</span>
+                }
+            </button>
+            <button type="button" class="btn btn-sm filter-pill @doneCls py-1 px-3" data-status-pill="Tamamlandı">
+                <i class="bi bi-check-circle-fill text-success me-1"></i>Tamamlananlar (Geçmiş)
+                @if (Model.Status == "Tamamlandı")
+                {
+                    <span class="badge bg-white text-dark ms-1 px-1 py-0">@pageData.TotalCount</span>
+                }
+            </button>
+        </div>
+
+        <span class="badge bg-light text-muted border fw-normal d-none d-sm-inline-block" style="font-size: 11.5px;">
+            <i class="bi bi-database me-1 text-primary"></i>Sayfa başı <strong>7 sipariş</strong> (Dapper SQL)
+        </span>
+    </div>
+</form>
+
+<!-- Sipariş Tablosu -->
+<div class="table-custom-wrapper">
+    <div class="table-responsive">
+        <table class="table table-custom align-middle m-0" id="ordersTable">
+            <thead>
+                <tr>
+                    <th class="d-none d-md-table-cell" style="width: 105px;">Sipariş No</th>
+                    <th>Sipariş &amp; Müşteri</th>
+                    <th class="d-none d-xl-table-cell">1 Komple Bileşen</th>
+                    <th class="d-none d-md-table-cell">Termin</th>
+                    <th class="text-end d-none d-lg-table-cell">Plan</th>
+                    <th class="text-end d-none d-lg-table-cell">Paket</th>
+                    <th class="text-end d-none d-lg-table-cell">Fark</th>
+                    <th style="min-width: 135px;">Durum &amp; İlerleme</th>
+                    <th class="text-end" style="width: 115px;">İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (pageData.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="9" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-4 d-block mb-1"></i> Seçilen kriterlere ve tarih aralığına uygun sipariş bulunamadı.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var o in pageData.Items)
+                    {
+                        var pct = 0;
+                        if (o.PlannedQty > 0)
+                        {
+                            pct = Math.Min(100, (int)Math.Round((double)o.PackedQty * 100 / o.PlannedQty));
+                        }
+
+                        var showDiff = o.Status == "Tamamlandı";
+                        var diff = o.PackedQty - o.PlannedQty;
+                        var kompleSureText = KnitFlow_UI.Models.ReportsPageViewModel.SureFormatla(o.KompleMinutes);
+
+                        <tr>
+                            <td class="d-none d-md-table-cell">
+                                <a asp-controller="Orders" asp-action="Detail" asp-route-id="@o.OrderNo" class="fw-bold text-dark text-decoration-none">
+                                    ORD-@o.OrderNo
+                                </a>
+                            </td>
+                            <td class="text-wrap">
+                                <div class="d-flex align-items-center flex-wrap gap-1">
+                                    <a asp-controller="Orders" asp-action="Detail" asp-route-id="@o.OrderNo" class="badge bg-light text-dark border d-md-none text-decoration-none px-2 py-0">
+                                        ORD-@o.OrderNo
+                                    </a>
+                                    <span class="fw-bold text-dark">@o.OrderName</span>
+                                </div>
+                                <div class="text-muted small" style="font-size: 12px;">
+                                    @o.CustomerName
+                                    <span class="d-md-none"> &bull; <i class="bi bi-calendar3"></i> @o.DeliveryDate.ToString("dd.MM.yyyy")</span>
+                                </div>
+                            </td>
+                            <td class="d-none d-xl-table-cell">
+                                <span class="badge bg-light text-dark border fw-normal">@o.ComponentCount Parça (@kompleSureText)</span>
+                            </td>
+                            <td class="d-none d-md-table-cell">
+                                <span class="text-muted small">@o.DeliveryDate.ToString("dd.MM.yyyy")</span>
+                            </td>
+                            <td class="text-end fw-semibold d-none d-lg-table-cell">@o.PlannedQty.ToString("N0")</td>
+                            <td class="text-end @(o.PackedQty > 0 ? "text-success fw-bold" : "text-muted") d-none d-lg-table-cell">
+                                @o.PackedQty.ToString("N0")
+                            </td>
+                            <td class="text-end d-none d-lg-table-cell">
+                                @if (!showDiff)
+                                {
+                                    <span class="text-muted small">-</span>
+                                }
+                                else if (diff > 0)
+                                {
+                                    <span class="qty-diff qty-diff-over">+@diff</span>
+                                }
+                                else if (diff < 0)
+                                {
+                                    <span class="qty-diff qty-diff-under">@diff</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">0</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="d-flex flex-column gap-1">
+                                    <div class="d-flex align-items-center justify-content-between gap-1">
+                                        @if (o.Status == "Üretimde")
+                                        {
+                                            <span class="badge bg-primary-light badge-custom"><i class="bi bi-play-circle-fill"></i> Üretimde</span>
+                                        }
+                                        else if (o.Status == "Tamamlandı")
+                                        {
+                                            <span class="badge bg-success-light badge-custom"><i class="bi bi-check-circle-fill"></i> Tamamlandı</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning-light badge-custom text-warning"><i class="bi bi-clock-fill"></i> Bekliyor</span>
+                                        }
+                                        <span class="small fw-bold text-dark" style="font-size: 11.5px;">%@pct</span>
+                                    </div>
+                                    <div class="progress" style="height: 5px;">
+                                        <div class="progress-bar progress-bar-custom" style="width: @pct%;"></div>
+                                    </div>
+                                    <div class="d-lg-none text-muted" style="font-size: 11px;">
+                                        @o.PackedQty.ToString("N0") / @o.PlannedQty.ToString("N0") ad
+                                        @if (showDiff && diff != 0)
+                                        {
+                                            <strong class="@(diff > 0 ? "text-over" : "text-under") ms-1">(@(diff > 0 ? "+" + diff : diff.ToString()))</strong>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1 justify-content-end">
+                                    <a asp-controller="Orders" asp-action="Detail" asp-route-id="@o.OrderNo" class="btn btn-outline-primary btn-sm fw-semibold px-2 py-1" title="Sipariş Detayı">
+                                        <i class="bi bi-eye"></i> <span class="d-none d-sm-inline ms-1">Detay</span>
+                                    </a>
+                                    <form method="post" asp-controller="Orders" asp-action="Delete"
+                                          data-confirm="ORD-@o.OrderNo nolu siparişi ve tüm çuvallarını silmek istediğinize emin misiniz?" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@o.OrderNo" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm px-2 py-1" title="Siparişi Sil">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Alt Sayfalama Barı -->
+<div class="card p-3 mt-3">
+    <div class="pagination-bar">
+        <div class="small text-muted pagination-info">
+            @if (pageData.TotalCount == 0)
+            {
+                <span>Toplam <strong>0</strong> sipariş bulundu</span>
+            }
+            else
+            {
+                <span>
+                    Toplam <strong>@pageData.TotalCount</strong> siparişten
+                    <strong>@fromRow – @toRow</strong> arası gösteriliyor (Sayfa @currentPage / @totalPages)
+                </span>
+            }
+        </div>
+
+        @if (totalPages > 1)
+        {
+            var prevDisabled = currentPage <= 1 ? "disabled" : "";
+            var nextDisabled = currentPage >= totalPages ? "disabled" : "";
+
+            <nav aria-label="Sipariş sayfalama">
+                <ul class="pagination pagination-sm pagination-custom">
+                    <li class="page-item @prevDisabled">
+                        <a class="page-link page-link-nav text-dark border"
+                           asp-controller="Orders" asp-action="Index"
+                           asp-route-page="@(currentPage - 1)"
+                           asp-route-search="@Model.Search"
+                           asp-route-startDate="@Model.StartDate"
+                           asp-route-endDate="@Model.EndDate"
+                           asp-route-status="@Model.Status">
+                            <i class="bi bi-chevron-left"></i> <span>Önceki</span>
+                        </a>
+                    </li>
+
+                    @for (int p = startPage; p <= endPage; p++)
+                    {
+                        var activeLi = p == currentPage ? "active" : "";
+                        var linkClass = p == currentPage
+                            ? "bg-primary text-white border-primary"
+                            : "text-dark border";
+
+                        <li class="page-item @activeLi">
+                            <a class="page-link @linkClass"
+                               asp-controller="Orders" asp-action="Index"
+                               asp-route-page="@p"
+                               asp-route-search="@Model.Search"
+                               asp-route-startDate="@Model.StartDate"
+                               asp-route-endDate="@Model.EndDate"
+                               asp-route-status="@Model.Status">
+                                @p
+                            </a>
+                        </li>
+                    }
+
+                    <li class="page-item @nextDisabled">
+                        <a class="page-link page-link-nav text-dark border"
+                           asp-controller="Orders" asp-action="Index"
+                           asp-route-page="@(currentPage + 1)"
+                           asp-route-search="@Model.Search"
+                           asp-route-startDate="@Model.StartDate"
+                           asp-route-endDate="@Model.EndDate"
+                           asp-route-status="@Model.Status">
+                            <span>Sonraki</span> <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const form = document.getElementById("ordersFilterForm");
+        const statusInput = document.getElementById("orderStatusSelect");
+
+        document.querySelectorAll("[data-status-pill]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                statusInput.value = btn.dataset.statusPill;
+                document.getElementById("orderPageInput").value = "1";
+                form.submit();
+            });
+        });
+    });
+</script>
+}

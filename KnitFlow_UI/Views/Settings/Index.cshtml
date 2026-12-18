@@ -1,0 +1,268 @@
+﻿@model KnitFlow_UI.Models.WorkshopSettingsViewModel
+@using System.Globalization
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Atölye Ayarları & ML";
+    ViewData["TopTitle"] = "Sistem & Kapasite Yönetimi";
+
+    var updatedText = Model.UpdatedAt != default
+        ? Model.UpdatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+        : "-";
+
+    var hoursValue = Model.DailyWorkHours.ToString("0.#", CultureInfo.InvariantCulture);
+
+    // ML yeniden eğitildiyse yeni metrikleri, değilse son bilinen temel metrikleri göster
+    var r2Text = TempData["MlR2"]?.ToString() ?? "0.946";
+    var maeText = TempData["MlMae"]?.ToString() ?? "12.0 dk";
+    var rmseText = TempData["MlRmse"]?.ToString() ?? "15.3 dk";
+    var accText = TempData["MlAcc"]?.ToString() ?? "%100";
+    var f1Text = TempData["MlF1"]?.ToString() ?? "Sınıflandırma skoru (F1: 1.00)";
+    var bagInfo = TempData["MlBagInfo"]?.ToString() ?? "RandomForestRegressor • 460 eğitim / 115 test";
+    var orderInfo = TempData["MlOrderInfo"]?.ToString() ?? "RandomForestClassifier • 28 eğitim / 7 test";
+}
+
+@if (ViewBag.ApiWarning != null)
+{
+    <div class="alert alert-warning small mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i> @ViewBag.ApiWarning
+    </div>
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold m-0 text-dark">Atölye Ayarları &amp; ML Model Yönetimi</h4>
+        <p class="text-muted small mb-0">Paralel çalışan makine sayısını, günlük vardiya performans saatini ve ML hafızasını yönetin</p>
+    </div>
+    <span class="badge bg-light text-muted border fw-normal py-2 px-3">
+        <i class="bi bi-clock-history me-1 text-primary"></i>Son güncelleme: <strong>@updatedText</strong>
+    </span>
+</div>
+
+<div class="row g-4">
+    <!-- KART 1: Atölye Kapasite & Vardiya Ayarları -->
+    <div class="col-12 col-xl-6">
+        <div class="card p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3 pb-2 border-bottom">
+                <div>
+                    <h5 class="fw-bold m-0 text-primary">
+                        <i class="bi bi-sliders me-2"></i>Atölye Kapasite &amp; Vardiya Ayarları
+                    </h5>
+                    <p class="text-muted small mb-0 mt-1">Verimlilik raporları ve ML gecikme riski hesabı bu değerleri canlı okur</p>
+                </div>
+                <span class="badge bg-success-light badge-custom">Canlı Bağlı</span>
+            </div>
+
+            <form method="post" asp-controller="Settings" asp-action="Update" class="d-flex flex-column flex-grow-1">
+                @Html.AntiForgeryToken()
+
+                <!-- Makine Sayısı -->
+                <div class="mb-3">
+                    <label for="MachineCount" class="form-label d-flex justify-content-between align-items-center">
+                        <span>Aktif Makine Sayısı (Paralel Hat)</span>
+                        <span class="badge bg-light text-muted border fw-normal">En az 1</span>
+                    </label>
+                    <div class="input-group">
+                        <button type="button" class="btn btn-outline-secondary" data-step-target="MachineCount" data-step-delta="-1" data-step-min="1" data-step-max="100">-</button>
+                        <input type="number" class="form-control text-center fw-bold fs-5" id="MachineCount" name="machineCount" min="1" max="100" step="1" value="@Model.MachineCount" required>
+                        <button type="button" class="btn btn-outline-secondary" data-step-target="MachineCount" data-step-delta="1" data-step-min="1" data-step-max="100">+</button>
+                    </div>
+                    <div class="text-muted mt-1" style="font-size: 12px;">
+                        Aynı anda Ön, Arka, Kol ve Yaka ören aktif makine sayısıdır. Yeni makine alınınca buradan artırabilirsiniz.
+                    </div>
+                </div>
+
+                <!-- Günlük Performans Saati -->
+                <div class="mb-3">
+                    <label for="DailyWorkHours" class="form-label d-flex justify-content-between align-items-center">
+                        <span>Günlük Performans Çalışma Saati</span>
+                        <span class="badge bg-light text-muted border fw-normal">1 – 24 saat</span>
+                    </label>
+                    <div class="input-group">
+                        <button type="button" class="btn btn-outline-secondary" data-step-target="DailyWorkHours" data-step-delta="-0.5" data-step-min="1" data-step-max="24">-</button>
+                        <input type="number" class="form-control text-center fw-bold fs-5" id="DailyWorkHours" name="dailyWorkHours" min="1" max="24" step="0.5" value="@hoursValue" required>
+                        <button type="button" class="btn btn-outline-secondary" data-step-target="DailyWorkHours" data-step-delta="0.5" data-step-min="1" data-step-max="24">+</button>
+                    </div>
+                    <div class="text-muted mt-1" style="font-size: 12px;">
+                        7/24 iki 12 saatlik vardiyada mola ve vardiya değişim payı düşülerek <strong>23 saat</strong> önerilir.
+                    </div>
+                </div>
+
+                <!-- Canlı Kapasite Özeti -->
+                <div class="p-3 rounded-3 mb-4 border" style="background: var(--surface-2);">
+                    <div class="small fw-semibold text-dark mb-2">
+                        <i class="bi bi-calculator text-primary me-1"></i>Canlı Atölye Kapasite Hesabı (Örnek: 50'lik Kazak • 55 dk/komple)
+                    </div>
+                    <div class="row g-2 text-center">
+                        <div class="col-4">
+                            <div class="p-2 rounded-2 bg-white border">
+                                <div class="text-muted" style="font-size: 11px;">Günlük Güç</div>
+                                <strong class="text-dark small" id="lblDailyMachineHours">-</strong>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 rounded-2 bg-white border">
+                                <div class="text-muted" style="font-size: 11px;">1 Çuval Süre</div>
+                                <strong class="text-primary small" id="lblSampleBagMin">-</strong>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 rounded-2 bg-white border">
+                                <div class="text-muted" style="font-size: 11px;">Günlük Çıktı</div>
+                                <strong class="text-success small" id="lblSampleBagsPerDay">-</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-auto">
+                    <button type="submit" class="btn btn-primary w-100 py-3 fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i> Ayarları Kaydet
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- KART 2: Makine Öğrenmesi (ML) Model Yönetimi -->
+    <div class="col-12 col-xl-6">
+        <div class="card p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3 pb-2 border-bottom">
+                <div>
+                    <h5 class="fw-bold m-0 text-primary">
+                        <i class="bi bi-cpu me-2"></i>Makine Öğrenmesi (ML) Model Yönetimi
+                    </h5>
+                    <p class="text-muted small mb-0 mt-1">Python FastAPI servisindeki eğitilmiş <code>.pkl</code> modelleri ve doğruluk metrikleri</p>
+                </div>
+                <span class="badge bg-primary-light badge-custom"><i class="bi bi-database-check"></i> Çift Yönlü DB</span>
+            </div>
+
+            <!-- Model Dosya Durumu -->
+            <div class="d-flex flex-column gap-2 mb-3">
+                <div class="p-2 px-3 rounded-3 border bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-clock-fill text-primary"></i>
+                        <div>
+                            <div class="fw-bold small text-dark">Çuval Süre Modeli <code class="ms-1">bag_time_model.pkl</code></div>
+                            <div class="text-muted" style="font-size: 11.5px;">@bagInfo</div>
+                        </div>
+                    </div>
+                    <span class="badge bg-success-light badge-custom">Hazır</span>
+                </div>
+
+                <div class="p-2 px-3 rounded-3 border bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-exclamation-diamond-fill text-warning"></i>
+                        <div>
+                            <div class="fw-bold small text-dark">Termin Gecikme Riski <code class="ms-1">delay_risk_model.pkl</code></div>
+                            <div class="text-muted" style="font-size: 11.5px;">@orderInfo</div>
+                        </div>
+                    </div>
+                    <span class="badge bg-success-light badge-custom">Hazır</span>
+                </div>
+            </div>
+
+            <!-- 4 Performans Metrik Kutusu -->
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <div class="ml-metric-tile">
+                        <span class="text-muted d-block" style="font-size: 11.5px;">R&sup2; Skoru (İsabet)</span>
+                        <h4 class="fw-bold text-success m-0 mt-1">@r2Text</h4>
+                        <span class="text-muted" style="font-size: 11px;">Regresyon açıklayıcılığı</span>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="ml-metric-tile">
+                        <span class="text-muted d-block" style="font-size: 11.5px;">Ort. Hata (MAE)</span>
+                        <h4 class="fw-bold text-dark m-0 mt-1">@maeText</h4>
+                        <span class="text-muted" style="font-size: 11px;">Çuval başı sapma payı</span>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="ml-metric-tile">
+                        <span class="text-muted d-block" style="font-size: 11.5px;">RMSE Hatası</span>
+                        <h4 class="fw-bold text-dark m-0 mt-1">@rmseText</h4>
+                        <span class="text-muted" style="font-size: 11px;">Kök ortalama kare hata</span>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="ml-metric-tile">
+                        <span class="text-muted d-block" style="font-size: 11.5px;">Risk Doğruluk / F1</span>
+                        <h4 class="fw-bold text-primary m-0 mt-1">@accText</h4>
+                        <span class="text-muted" style="font-size: 11px;">@f1Text</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Otomatik vs Manuel Bilgi Kutusu -->
+            <div class="p-3 rounded-3 mb-3 small text-muted border" style="background: var(--surface-2);">
+                <strong class="text-dark d-block mb-1"><i class="bi bi-lightning-charge-fill text-primary me-1"></i>Tahminler Otomatik Çalışır</strong>
+                Yeni sipariş açıldığında, bir çuval kapandığında veya atölye ayarı güncellendiğinde <code>/predict</code> arka planda otomatik tetiklenir. Bu buton yeni tamamlanan sipariş verileriyle <strong><code>.pkl</code> model hafızasını</strong> yeniden eğitir.
+            </div>
+
+            <div class="mt-auto">
+                <form method="post" asp-controller="Settings" asp-action="RetrainMl" id="mlRetrainForm">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-outline-primary w-100 py-3 fw-semibold" id="btnRetrainMl">
+                        <i class="bi bi-arrow-repeat me-1"></i> ML Modellerini Yeniden Eğit (.pkl)
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const machineInp = document.getElementById("MachineCount");
+            const hoursInp = document.getElementById("DailyWorkHours");
+
+            function updateCapacityPreview() {
+                const machines = Math.max(1, parseInt(machineInp.value, 10) || 8);
+                const hours = Math.min(24, Math.max(0.5, parseFloat(hoursInp.value) || 23));
+
+                const dailyMachineHours = machines * hours;
+                const sampleBagMinutes = Math.round((50 * 55) / machines);
+                const sampleBagsPerDay = (hours * 60) / sampleBagMinutes;
+
+                document.getElementById("lblDailyMachineHours").textContent = `${dailyMachineHours.toLocaleString("tr-TR")} makine-sa`;
+                const saat = Math.floor(sampleBagMinutes / 60);
+                const kalanDk = sampleBagMinutes % 60;
+                let sureYazisi = `${sampleBagMinutes} dk`;
+                if (saat > 0 && kalanDk > 0) {
+                    sureYazisi = `${saat} sa ${kalanDk} dk`;
+                } else if (saat > 0) {
+                    sureYazisi = `${saat} sa`;
+                }
+                document.getElementById("lblSampleBagMin").textContent = sureYazisi;
+                document.getElementById("lblSampleBagsPerDay").textContent = `~${sampleBagsPerDay.toFixed(1)} çuval`;
+            }
+
+            document.querySelectorAll("[data-step-target]").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const target = document.getElementById(btn.dataset.stepTarget);
+                    if (!target) return;
+                    const delta = parseFloat(btn.dataset.stepDelta);
+                    const min = parseFloat(btn.dataset.stepMin);
+                    const max = parseFloat(btn.dataset.stepMax);
+                    const current = parseFloat(target.value) || min;
+                    const next = Math.min(max, Math.max(min, Math.round((current + delta) * 10) / 10));
+                    target.value = next;
+                    updateCapacityPreview();
+                });
+            });
+
+            machineInp.addEventListener("input", updateCapacityPreview);
+            hoursInp.addEventListener("input", updateCapacityPreview);
+            updateCapacityPreview();
+
+            // Gerçek form gönderilirken çift tıklamayı önle ve spinner göster
+            const retrainForm = document.getElementById("mlRetrainForm");
+            const btnRetrain = document.getElementById("btnRetrainMl");
+            retrainForm.addEventListener("submit", () => {
+                btnRetrain.disabled = true;
+                btnRetrain.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status"></span>Modeller PostgreSQL verisiyle eğitiliyor...`;
+            });
+        });
+    </script>
+}

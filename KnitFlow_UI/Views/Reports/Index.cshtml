@@ -1,0 +1,811 @@
+@model KnitFlow_UI.Models.ReportsPageViewModel
+@using System.Text.Json
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Raporlar";
+    ViewData["TopTitle"] = "Veri Analitiği";
+
+    var summary = Model.Summary;
+    var devPage = Model.Deviations;
+    var totalOrderCount = summary.ActiveOrderCount + summary.CompletedOrderCount;
+
+    var jsonOptions = new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+    var prodChartJson = JsonSerializer.Serialize(summary.ProductionChart, jsonOptions);
+    var opsChartJson = JsonSerializer.Serialize(summary.OperatorChart, jsonOptions);
+
+    var prodTitle = "Günlük Paketleme Üretim Hacmi (Adet)";
+    if (Model.Period == "monthly")
+    {
+        prodTitle = "Aylık Paketleme Üretim Hacmi (Hafta Bazlı)";
+    }
+    else if (Model.Period == "all")
+    {
+        prodTitle = "Tüm Geçmiş Aylar Üretim Hacmi (Adet)";
+    }
+
+    var targetText = KnitFlow_UI.Models.ReportsPageViewModel.SureFormatla(summary.AvgTargetBagMinutes);
+    var actualText = KnitFlow_UI.Models.ReportsPageViewModel.SureFormatla(summary.AvgActualBagMinutes);
+    var mlBagText = "Tahmin yok";
+    if (summary.MlEstimatedBagMinutes > 0)
+    {
+        mlBagText = KnitFlow_UI.Models.ReportsPageViewModel.SureFormatla(summary.MlEstimatedBagMinutes);
+    }
+
+    // Sayfalama hesapları
+    var currentPage = devPage.Page;
+    if (currentPage < 1)
+    {
+        currentPage = 1;
+    }
+    var totalPages = devPage.TotalPages;
+    var fromRow = 0;
+    if (devPage.TotalCount > 0)
+    {
+        fromRow = ((currentPage - 1) * devPage.PageSize) + 1;
+    }
+    var toRow = Math.Min(currentPage * devPage.PageSize, devPage.TotalCount);
+    var startPage = Math.Max(1, currentPage - 2);
+    var endPage = Math.Min(totalPages, currentPage + 2);
+}
+
+@if (ViewBag.ApiWarning != null)
+{
+    <div class="alert alert-warning small mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i> @ViewBag.ApiWarning
+    </div>
+}
+
+<!-- Başlık ve Periyot Seçimi -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h4 class="fw-bold m-0 text-dark">Raporlar &amp; Analizler</h4>
+        <p class="text-muted small mb-0">Aktif ve geçmiş siparişlerin verimlilik, ML ve fire analizleri</p>
+    </div>
+
+    <div class="status-segmented-control" style="width: auto; min-width: 240px;">
+        <label class="status-option">
+            <input type="radio" name="reportPeriod" value="weekly" class="d-none status-radio"
+                   checked="@(Model.Period == "weekly")"
+                   data-period-url="@Url.Action("Index", "Reports", new { period = "weekly", orderNo = Model.SelectedOrderNo })" />
+            <span class="status-pill px-3">Haftalık</span>
+        </label>
+        <label class="status-option">
+            <input type="radio" name="reportPeriod" value="monthly" class="d-none status-radio"
+                   checked="@(Model.Period == "monthly")"
+                   data-period-url="@Url.Action("Index", "Reports", new { period = "monthly", orderNo = Model.SelectedOrderNo })" />
+            <span class="status-pill px-3">Aylık</span>
+        </label>
+        <label class="status-option">
+            <input type="radio" name="reportPeriod" value="all" class="d-none status-radio"
+                   checked="@(Model.Period == "all")"
+                   data-period-url="@Url.Action("Index", "Reports", new { period = "all", orderNo = Model.SelectedOrderNo })" />
+            <span class="status-pill px-3">Tüm Geçmiş</span>
+        </label>
+    </div>
+</div>
+
+<!-- Sipariş Filtre Çubuğu -->
+<div class="card p-2 p-md-3 mb-3">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width: 0;">
+            <button type="button"
+                    class="btn btn-outline-primary btn-sm d-inline-flex align-items-center justify-content-between gap-2 px-3 py-2 flex-grow-1 flex-md-grow-0"
+                    style="max-width: 100%; min-width: 220px;"
+                    data-sheet-open="sheetOrderPicker">
+                <span class="d-inline-flex align-items-center gap-2 text-truncate">
+                    <i class="bi bi-funnel-fill text-primary"></i>
+                    <span class="fw-semibold text-truncate">@Model.SelectedOrderLabel</span>
+                </span>
+                <i class="bi bi-chevron-down small text-muted ms-1"></i>
+            </button>
+
+            @if (Model.SelectedOrderNo.HasValue)
+            {
+                <a asp-controller="Reports" asp-action="Index" asp-route-period="@Model.Period"
+                   class="btn btn-light border btn-sm px-2 py-2" title="Filtreyi Temizle">
+                    <i class="bi bi-x-lg"></i> <span class="d-none d-sm-inline">Tümünü Göster</span>
+                </a>
+            }
+        </div>
+
+        <div class="text-muted small d-none d-xl-block" style="font-size: 12px;">
+            Toplam <strong>@totalOrderCount sipariş</strong> (@summary.ActiveOrderCount Aktif, @summary.CompletedOrderCount Tamamlanmış) listeleniyor
+        </div>
+    </div>
+</div>
+
+<!-- Üst 4 KPI Kutusu -->
+<div class="row g-2 g-md-3 mb-3">
+    <!-- 1. Genel Verimlilik -->
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <span class="text-muted small fw-medium" style="font-size: 12px;">Genel Verimlilik</span>
+            <h3 class="fw-bold text-success my-1 fs-4 fs-md-3">@summary.EfficiencyPercent.ToString("0.#")%</h3>
+            <span class="text-muted small" style="font-size: 11.5px;">
+                Hedef @targetText &rarr; Fiili @actualText / çuval
+            </span>
+        </div>
+    </div>
+
+    <!-- 2. ML Tahmini Çuval Süresi -->
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <span class="text-muted small fw-medium" style="font-size: 12px;">ML Tahmini Çuval Süresi</span>
+            <h3 class="fw-bold text-dark my-1 fs-4 fs-md-3">@mlBagText</h3>
+            <span class="text-muted small" style="font-size: 11.5px;">
+                @Model.Settings.MachineCount makine paralel hat tahmini
+            </span>
+        </div>
+    </div>
+
+    <!-- 3. ML Termin Tahmini -->
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <span class="text-muted small fw-medium" style="font-size: 12px;">ML Termin Tahmini</span>
+            @if (summary.MlRiskOrderNo.HasValue)
+            {
+                <h3 class="fw-bold text-dark my-1 fs-4 fs-md-3">ORD-@summary.MlRiskOrderNo</h3>
+                <span class="text-danger small" style="font-size: 11.5px;">
+                    @summary.MlRiskOrderName (@summary.MlRiskLabel)
+                </span>
+            }
+            else
+            {
+                var riskSubClass = "text-muted";
+                if (summary.MlRiskLabel == "Zamanında")
+                {
+                    riskSubClass = "text-success";
+                }
+                <h3 class="fw-bold text-dark my-1 fs-4 fs-md-3">@summary.MlRiskLabel</h3>
+                <span class="@riskSubClass small" style="font-size: 11.5px;">
+                    @if (summary.MlRiskLabel == "Zamanında")
+                    {
+                        <span>Aktif siparişler termininde</span>
+                    }
+                    else
+                    {
+                        <span>Henüz aktif risk kaydı yok</span>
+                    }
+                </span>
+            }
+        </div>
+    </div>
+
+    <!-- 4. ML Kalan İş Yükü Tahmini -->
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <span class="text-muted small fw-medium" style="font-size: 12px;">ML Kalan İş Yükü Tahmini</span>
+            <h3 class="fw-bold text-primary my-1 fs-4 fs-md-3">@KnitFlow_UI.Models.ReportsPageViewModel.IsYukuFormatla(summary.MlRemainingWorkHours, Model.Settings.DailyWorkHours)</h3>
+            <span class="text-muted small" style="font-size: 11.5px;">
+                Kalan @summary.RemainingBagCount çuval (@Model.Settings.DailyWorkHours.ToString("0.#") sa/gün düzeni)
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Grafikler -->
+<div class="row g-3 mb-3">
+    <!-- Grafik 1: Üretim Hacmi -->
+    <div class="col-12 col-xl-7">
+        <div class="card p-3 p-md-4 h-100">
+            <div class="mb-2">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h6 class="fw-bold m-0">@prodTitle</h6>
+                    @if (summary.OrderBadges.Count > 0)
+                    {
+                        <button type="button" class="btn btn-link btn-sm p-0 text-primary fw-semibold" id="btnToggleOrderBadges">
+                            Tümünü Gör (@summary.OrderBadges.Count)
+                        </button>
+                    }
+                </div>
+
+                @if (summary.OrderBadges.Count > 0)
+                {
+                    <div class="order-badges-scroll mt-2" id="orderBadgesList" style="font-size: 11.5px;">
+                        @foreach (var badge in summary.OrderBadges)
+                        {
+                            <span class="badge bg-light text-muted border fw-normal py-1 px-2">
+                                ORD-@badge.OrderNo @badge.OrderName: @badge.PackedQty.ToString("N0") ad
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+
+            @if (summary.ProductionChart.Count == 0)
+            {
+                <div class="text-muted small text-center py-5">
+                    Bu dönem için tamamlanmış paketleme verisi bulunmuyor.
+                </div>
+            }
+            else
+            {
+                <div class="report-chart-box">
+                    <canvas id="chartProduction"></canvas>
+                </div>
+                <div class="text-muted mt-2" style="font-size: 11px;">
+                    <i class="bi bi-hand-index-thumb me-1 text-primary"></i>Tüm sipariş dökümü için grafik noktasının üzerine gelin veya dokunun.
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Grafik 2: Operatör Paketleme Hacmi -->
+    <div class="col-12 col-xl-5">
+        <div class="card p-3 p-md-4 h-100">
+            <div class="mb-2">
+                <h6 class="fw-bold m-0">Operatör Paketleme Hacmi (Adet)</h6>
+                <div class="d-flex flex-wrap gap-2 mt-1" style="font-size: 11.5px;">
+                    <span class="text-muted">Seçili Filtre: @Model.SelectedOrderLabel</span>
+                </div>
+            </div>
+
+            @if (summary.OperatorChart.Count == 0)
+            {
+                <div class="text-muted small text-center py-5">
+                    Bu dönem için operatör paketleme verisi bulunmuyor.
+                </div>
+            }
+            else
+            {
+                <div class="report-chart-box">
+                    <canvas id="chartOperators"></canvas>
+                </div>
+                <div class="text-muted mt-2" style="font-size: 11px;">
+                    <i class="bi bi-hand-index-thumb me-1 text-primary"></i>Operatör bazlı sipariş dağılımı için çubuğa dokunun.
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- EKSİK / FAZLA ÜRETİM ANALİZİ TABLOSU -->
+<div class="card p-3 p-md-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <h6 class="fw-bold m-0"><i class="bi bi-bar-chart-steps me-2 text-primary"></i>Sipariş Bazlı Eksik / Fazla Üretim Raporu</h6>
+            <p class="text-muted small mb-0" style="font-size: 12px;">Yalnızca planlanan adetten eksik veya fazla çıkan çuvallar (sayfa başı 7 kayıt)</p>
+        </div>
+        <a asp-controller="Reports" asp-action="ExportExcel"
+           asp-route-orderNo="@Model.SelectedOrderNo"
+           asp-route-search="@Model.Search"
+           asp-route-diffType="@Model.DiffType"
+           asp-route-startDate="@Model.StartDate"
+           asp-route-endDate="@Model.EndDate"
+           class="btn btn-outline-secondary btn-sm fw-semibold px-3 py-1">
+            <i class="bi bi-file-earmark-excel me-1"></i> Excel İndir
+        </a>
+    </div>
+
+    <!-- Filtreleme Formu -->
+    <form method="get" asp-controller="Reports" asp-action="Index" id="diffReportFilterForm" class="p-3 mb-3 rounded-3 border" style="background-color: var(--surface-2);">
+        <input type="hidden" name="period" value="@Model.Period" />
+        @if (Model.SelectedOrderNo.HasValue)
+        {
+            <input type="hidden" name="orderNo" value="@Model.SelectedOrderNo.Value" />
+        }
+        <input type="hidden" name="page" id="diffPageInput" value="1" />
+        <input type="hidden" name="diffType" id="diffTypeInput" value="@Model.DiffType" />
+
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-12 col-lg-5">
+                <label class="form-label small fw-bold mb-1">Sipariş / Müşteri / Kırılım Ara</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" name="search" id="diffSearchInput" value="@Model.Search" class="form-control border-start-0" placeholder="ORD-101, müşteri, model veya renk/beden..." />
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-lg-2">
+                <label for="diffStartDate" class="form-label small fw-bold mb-1"><i class="bi bi-calendar-event text-primary me-1"></i>Başlangıç Tarihi</label>
+                <input type="date" name="startDate" id="diffStartDate" value="@Model.StartDate" class="form-control form-control-sm" />
+            </div>
+
+            <div class="col-6 col-md-4 col-lg-2">
+                <label for="diffEndDate" class="form-label small fw-bold mb-1"><i class="bi bi-calendar-check text-primary me-1"></i>Bitiş Tarihi</label>
+                <input type="date" name="endDate" id="diffEndDate" value="@Model.EndDate" class="form-control form-control-sm" />
+            </div>
+
+            <div class="col-12 col-md-4 col-lg-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-semibold">
+                    <i class="bi bi-funnel-fill me-1"></i> Sorgula
+                </button>
+                <a asp-controller="Reports" asp-action="Index"
+                   asp-route-period="@Model.Period"
+                   asp-route-orderNo="@Model.SelectedOrderNo"
+                   class="btn btn-white bg-white border btn-sm px-3" title="Filtreleri Temizle">
+                    <i class="bi bi-arrow-counterclockwise"></i> Sıfırla
+                </a>
+            </div>
+        </div>
+
+        <!-- Hızlı Sapma Türü Hapları -->
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-2 pt-2 border-top">
+            <div class="filter-pills-scroll pb-0">
+                @{
+                    var allActive = Model.DiffType == "*" ? "active" : "";
+                    var underActive = Model.DiffType == "Eksik" ? "active" : "";
+                    var overActive = Model.DiffType == "Fazla" ? "active" : "";
+                }
+                <button type="button" class="btn btn-sm filter-pill @allActive py-1 px-3" data-diff-pill="*">
+                    Tümü (Eksik &amp; Fazla) <span class="badge bg-white text-dark ms-1 px-1 py-0">@devPage.AllCount</span>
+                </button>
+                <button type="button" class="btn btn-sm filter-pill @underActive py-1 px-3" data-diff-pill="Eksik">
+                    <i class="bi bi-arrow-down-circle-fill text-danger me-1"></i>Eksik Çıkanlar (-) <span class="badge bg-light text-dark ms-1 px-1 py-0">@devPage.UnderCount</span>
+                </button>
+                <button type="button" class="btn btn-sm filter-pill @overActive py-1 px-3" data-diff-pill="Fazla">
+                    <i class="bi bi-arrow-up-circle-fill text-success me-1"></i>Fazla Çıkanlar (+) <span class="badge bg-light text-dark ms-1 px-1 py-0">@devPage.OverCount</span>
+                </button>
+            </div>
+
+            <span class="badge bg-white text-muted border fw-normal d-none d-sm-inline-block" style="font-size: 11.5px;">
+                <i class="bi bi-database me-1 text-primary"></i>Sayfa başı <strong>7 kayıt</strong> (Dapper SQL)
+            </span>
+        </div>
+    </form>
+
+    <!-- Tablo -->
+    <div class="table-custom-wrapper">
+        <div class="table-responsive">
+            <table class="table table-custom diff-reports-table align-middle m-0" id="diffReportsTable">
+                <thead>
+                    <tr>
+                        <th class="d-none d-md-table-cell" style="width: 100px;">Sipariş No</th>
+                        <th class="d-none d-md-table-cell">Müşteri</th>
+                        <th>Sipariş &amp; Kırılım</th>
+                        <th class="d-none d-md-table-cell">Tarih</th>
+                        <th class="text-end d-none d-md-table-cell">Plan</th>
+                        <th class="text-end d-none d-md-table-cell">Paketlenen</th>
+                        <th class="text-end">Eksik / Fazla</th>
+                        <th class="d-none d-lg-table-cell">Sapma Nedeni</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (devPage.Items.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-4 text-muted">
+                                <i class="bi bi-inbox fs-4 d-block mb-1"></i> Seçilen kriterlerde sapmalı çuval kaydı bulunamadı.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var r in devPage.Items)
+                        {
+                            var completedText = "-";
+                            if (r.CompletedAt.HasValue)
+                            {
+                                completedText = r.CompletedAt.Value.ToLocalTime().ToString("dd.MM.yyyy");
+                            }
+
+                            var noteText = r.DeviationNote;
+                            if (string.IsNullOrWhiteSpace(noteText))
+                            {
+                                noteText = "-";
+                            }
+
+                            <tr>
+                                <td class="d-none d-md-table-cell">
+                                    <a asp-controller="Orders" asp-action="Detail" asp-route-id="@r.OrderNo" class="fw-bold text-dark text-decoration-none">
+                                        ORD-@r.OrderNo
+                                    </a>
+                                </td>
+                                <td class="d-none d-md-table-cell">@r.CustomerName</td>
+                                <td class="text-wrap">
+                                    <div class="d-flex align-items-center flex-wrap gap-1">
+                                        <span class="fw-bold text-dark">@r.OrderName</span>
+                                        <span class="badge bg-light text-muted border px-2 py-0" style="font-size: 10px;">@r.VariantLabel</span>
+                                    </div>
+                                    <div class="d-md-none text-muted" style="font-size: 11px;">
+                                        <a asp-controller="Orders" asp-action="Detail" asp-route-id="@r.OrderNo" class="fw-semibold text-dark text-decoration-none">ORD-@r.OrderNo</a>
+                                        &bull; @r.CustomerName &bull; @completedText
+                                    </div>
+                                    <div class="d-lg-none text-muted fst-italic" style="font-size: 11px;">
+                                        @noteText
+                                    </div>
+                                </td>
+                                <td class="d-none d-md-table-cell">
+                                    <span class="text-muted small">@completedText</span>
+                                </td>
+                                <td class="text-end text-muted d-none d-md-table-cell">@r.PlannedQty.ToString("N0")</td>
+                                <td class="text-end fw-bold d-none d-md-table-cell">@r.PackedQty.ToString("N0")</td>
+                                <td class="text-end">
+                                    @if (r.NetDiff > 0)
+                                    {
+                                        <span class="qty-diff qty-diff-over">+@r.NetDiff fazla</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="qty-diff qty-diff-under">@r.NetDiff eksik</span>
+                                    }
+                                    <div class="d-md-none text-muted mt-1" style="font-size: 11px;">
+                                        @r.PackedQty.ToString("N0") / @r.PlannedQty.ToString("N0") ad
+                                    </div>
+                                </td>
+                                <td class="small text-muted d-none d-lg-table-cell">@noteText</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Alt Sayfalama Barı -->
+    <div class="pt-3 mt-3 border-top">
+        <div class="pagination-bar">
+            <div class="small text-muted pagination-info">
+                @if (devPage.TotalCount == 0)
+                {
+                    <span>Toplam <strong>0</strong> kayıt bulundu</span>
+                }
+                else
+                {
+                    <span>
+                        Toplam <strong>@devPage.TotalCount</strong> sapmalı kayıttan
+                        <strong>@fromRow – @toRow</strong> arası gösteriliyor (Sayfa @currentPage / @totalPages)
+                    </span>
+                }
+            </div>
+
+            @if (totalPages > 1)
+            {
+                var prevDisabled = currentPage <= 1 ? "disabled" : "";
+                var nextDisabled = currentPage >= totalPages ? "disabled" : "";
+
+                <nav aria-label="Eksik fazla rapor sayfalama">
+                    <ul class="pagination pagination-sm pagination-custom">
+                        <li class="page-item @prevDisabled">
+                            <a class="page-link page-link-nav text-dark border"
+                               asp-controller="Reports" asp-action="Index"
+                               asp-route-period="@Model.Period"
+                               asp-route-orderNo="@Model.SelectedOrderNo"
+                               asp-route-search="@Model.Search"
+                               asp-route-diffType="@Model.DiffType"
+                               asp-route-startDate="@Model.StartDate"
+                               asp-route-endDate="@Model.EndDate"
+                               asp-route-page="@(currentPage - 1)">
+                                <i class="bi bi-chevron-left"></i> <span>Önceki</span>
+                            </a>
+                        </li>
+
+                        @for (int p = startPage; p <= endPage; p++)
+                        {
+                            var activeLi = p == currentPage ? "active" : "";
+                            var linkClass = p == currentPage
+                                ? "bg-primary text-white border-primary"
+                                : "text-dark border";
+
+                            <li class="page-item @activeLi">
+                                <a class="page-link @linkClass"
+                                   asp-controller="Reports" asp-action="Index"
+                                   asp-route-period="@Model.Period"
+                                   asp-route-orderNo="@Model.SelectedOrderNo"
+                                   asp-route-search="@Model.Search"
+                                   asp-route-diffType="@Model.DiffType"
+                                   asp-route-startDate="@Model.StartDate"
+                                   asp-route-endDate="@Model.EndDate"
+                                   asp-route-page="@p">
+                                    @p
+                                </a>
+                            </li>
+                        }
+
+                        <li class="page-item @nextDisabled">
+                            <a class="page-link page-link-nav text-dark border"
+                               asp-controller="Reports" asp-action="Index"
+                               asp-route-period="@Model.Period"
+                               asp-route-orderNo="@Model.SelectedOrderNo"
+                               asp-route-search="@Model.Search"
+                               asp-route-diffType="@Model.DiffType"
+                               asp-route-startDate="@Model.StartDate"
+                               asp-route-endDate="@Model.EndDate"
+                               asp-route-page="@(currentPage + 1)">
+                                <span>Sonraki</span> <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- ALT PANEL 1: Sipariş & Geçmiş Seçici -->
+<div class="bottom-sheet" id="sheetOrderPicker">
+    <div class="bottom-sheet-drag-handle"></div>
+    <div class="bottom-sheet-header mb-2">
+        <div>
+            <span class="text-muted small d-block" style="font-size: 11.5px;">Rapor Filtresi</span>
+            <h5 class="m-0 fw-bold text-dark">Sipariş veya Geçmiş İş Emri Seçin</h5>
+        </div>
+        <button type="button" class="btn-close" data-sheet-close aria-label="Kapat"></button>
+    </div>
+
+    <div class="input-group input-group-sm mb-2">
+        <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" class="form-control border-start-0" id="pickerSearchInput" placeholder="Sipariş no (ORD-...), model adı veya müşteri ara..." />
+    </div>
+
+    <div class="status-segmented-control mb-2">
+        <label class="status-option">
+            <input type="radio" name="pickerTab" value="*" class="d-none status-radio" checked />
+            <span class="status-pill">Tümü</span>
+        </label>
+        <label class="status-option">
+            <input type="radio" name="pickerTab" value="Aktif" class="d-none status-radio" />
+            <span class="status-pill">Aktif Üretim</span>
+        </label>
+        <label class="status-option">
+            <input type="radio" name="pickerTab" value="Geçmiş" class="d-none status-radio" />
+            <span class="status-pill">Geçmiş Siparişler</span>
+        </label>
+    </div>
+
+    <div class="d-flex flex-column gap-1" style="max-height: 280px; overflow-y: auto;" id="pickerOrderList">
+        <a asp-controller="Reports" asp-action="Index" asp-route-period="@Model.Period"
+           class="btn btn-light border text-start d-flex justify-content-between align-items-center p-2 rounded-3 order-pick-item @(Model.SelectedOrderNo == null ? "active" : "")"
+           data-pick-order="*"
+           data-pick-state="ALL">
+            <div>
+                <div class="fw-bold text-dark small">Tüm Siparişler (Genel Özet)</div>
+                <div class="text-muted" style="font-size: 11px;">Aktif ve tamamlanan tüm siparişlerin toplamı</div>
+            </div>
+            <span class="badge bg-primary-light">Tümü</span>
+        </a>
+
+        @foreach (var ord in Model.OrderOptions)
+        {
+            var stateKey = "Aktif";
+            var badgeCls = "bg-primary-light";
+            var badgeText = "Aktif";
+            if (ord.Status == "Tamamlandı")
+            {
+                stateKey = "Geçmiş";
+                badgeCls = "bg-success-light text-success";
+                badgeText = "Geçmiş";
+            }
+
+            var activeCls = "";
+            if (Model.SelectedOrderNo == ord.OrderNo)
+            {
+                activeCls = "active";
+            }
+
+            <a asp-controller="Reports" asp-action="Index"
+               asp-route-period="@Model.Period"
+               asp-route-orderNo="@ord.OrderNo"
+               class="btn btn-light border text-start d-flex justify-content-between align-items-center p-2 rounded-3 order-pick-item @activeCls"
+               data-pick-order="@ord.OrderNo"
+               data-pick-state="@stateKey">
+                <div>
+                    <div class="fw-bold text-dark small">ORD-@ord.OrderNo &bull; @ord.OrderName</div>
+                    <div class="text-muted" style="font-size: 11px;">@ord.CustomerName &bull; @ord.PlannedQty.ToString("N0") Adet</div>
+                </div>
+                <span class="badge @badgeCls">@badgeText</span>
+            </a>
+        }
+    </div>
+</div>
+
+<!-- ALT PANEL 2: Grafik Noktası / Operatör Sipariş Dökümü -->
+<div class="bottom-sheet" id="sheetChartDetails">
+    <div class="bottom-sheet-drag-handle"></div>
+    <div class="bottom-sheet-header mb-2">
+        <div>
+            <span class="text-muted small d-block" style="font-size: 11.5px;" id="chartDetailSubtitle">Sipariş Dökümü</span>
+            <h5 class="m-0 fw-bold text-dark" id="chartDetailTitle">Detay</h5>
+        </div>
+        <button type="button" class="btn-close" data-sheet-close aria-label="Kapat"></button>
+    </div>
+
+    <div class="p-2 px-3 rounded-3 mb-2 border d-flex justify-content-between align-items-center" style="background: var(--surface-2);">
+        <span class="small text-muted">Toplam Paketlenen</span>
+        <strong class="text-primary fs-6" id="chartDetailTotal">0 ad</strong>
+    </div>
+
+    <div class="d-flex flex-column gap-1 mb-3" style="max-height: 290px; overflow-y: auto;" id="chartDetailList"></div>
+
+    <button type="button" class="btn btn-outline-secondary py-2 w-100" data-sheet-close>Kapat</button>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const brandColor = "#a0512f";
+        const brandLight = "rgba(160, 81, 47, 0.12)";
+
+        const prodPoints = @Html.Raw(prodChartJson);
+        const opsPoints = @Html.Raw(opsChartJson);
+
+        function formatTooltipLines(lines) {
+            if (!lines || !lines.length) return [];
+            if (lines.length <= 5) return lines;
+            return [
+                ...lines.slice(0, 5),
+                `...ve ${lines.length - 5} sipariş daha (detay için tıkla)`
+            ];
+        }
+
+        function openChartDetailSheet(subtitle, title, totalValue, lines) {
+            document.getElementById("chartDetailSubtitle").textContent = subtitle;
+            document.getElementById("chartDetailTitle").textContent = title;
+            document.getElementById("chartDetailTotal").textContent = `${Number(totalValue || 0).toLocaleString("tr-TR")} ad`;
+
+            const listEl = document.getElementById("chartDetailList");
+            listEl.innerHTML = "";
+
+            if (!lines || !lines.length) {
+                listEl.innerHTML = `<div class="text-muted small text-center py-3">Bu seçime ait detay bulunamadı.</div>`;
+            } else {
+                lines.forEach(txt => {
+                    const item = document.createElement("div");
+                    item.className = "p-2 px-3 rounded-3 border bg-white small fw-medium text-dark";
+                    item.textContent = txt.replace(/^•\s*/, "");
+                    listEl.appendChild(item);
+                });
+            }
+
+            Sheet.open("sheetChartDetails");
+        }
+
+        // 1. Üretim Hacmi Çizgi Grafiği
+        const ctxProd = document.getElementById("chartProduction");
+        if (ctxProd && prodPoints.length > 0) {
+            new Chart(ctxProd, {
+                type: "line",
+                data: {
+                    labels: prodPoints.map(p => p.label),
+                    datasets: [{
+                        label: "Paketlenen Adet",
+                        data: prodPoints.map(p => p.value),
+                        borderColor: brandColor,
+                        backgroundColor: brandLight,
+                        fill: true,
+                        tension: 0.35,
+                        pointBackgroundColor: brandColor
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    onHover: (e, el) => { e.native.target.style.cursor = el.length ? "pointer" : "default"; },
+                    onClick: (evt, elements) => {
+                        if (!elements.length) return;
+                        const point = prodPoints[elements[0].index];
+                        if (!point) return;
+                        openChartDetailSheet("Dönem Bazlı Paketleme Dökümü", point.label, point.value, point.details || []);
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            padding: 10,
+                            bodySpacing: 4,
+                            bodyFont: { size: 11.5 },
+                            callbacks: {
+                                afterBody: items => {
+                                    const idx = items[0] ? items[0].dataIndex : 0;
+                                    const point = prodPoints[idx];
+                                    return formatTooltipLines(point ? point.details : []);
+                                }
+                            }
+                        }
+                    },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        // 2. Operatör Çubuk Grafiği
+        const ctxOps = document.getElementById("chartOperators");
+        if (ctxOps && opsPoints.length > 0) {
+            new Chart(ctxOps, {
+                type: "bar",
+                data: {
+                    labels: opsPoints.map(p => p.label),
+                    datasets: [{
+                        label: "Paketlenen Adet",
+                        data: opsPoints.map(p => p.value),
+                        backgroundColor: brandColor,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    onHover: (e, el) => { e.native.target.style.cursor = el.length ? "pointer" : "default"; },
+                    onClick: (evt, elements) => {
+                        if (!elements.length) return;
+                        const point = opsPoints[elements[0].index];
+                        if (!point) return;
+                        openChartDetailSheet("Operatör Paketleme Dökümü", point.label, point.value, point.details || []);
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            padding: 10,
+                            bodySpacing: 4,
+                            bodyFont: { size: 11.5 },
+                            callbacks: {
+                                afterBody: items => {
+                                    const idx = items[0] ? items[0].dataIndex : 0;
+                                    const point = opsPoints[idx];
+                                    return formatTooltipLines(point ? point.details : []);
+                                }
+                            }
+                        }
+                    },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        // Sipariş rozetlerini Tümünü Gör / Daralt
+        const badgesList = document.getElementById("orderBadgesList");
+        const btnToggleBadges = document.getElementById("btnToggleOrderBadges");
+        if (badgesList && btnToggleBadges) {
+            const totalBadges = @summary.OrderBadges.Count;
+            btnToggleBadges.addEventListener("click", () => {
+                const expanded = badgesList.classList.toggle("order-badges-expanded");
+                if (expanded) {
+                    btnToggleBadges.textContent = "Daralt";
+                } else {
+                    btnToggleBadges.textContent = `Tümünü Gör (${totalBadges})`;
+                }
+            });
+        }
+
+        // Periyot (Haftalık / Aylık / Tüm Geçmiş) değişince sayfayı yeni dönemle yükle
+        document.querySelectorAll('input[name="reportPeriod"]').forEach(radio => {
+            radio.addEventListener("change", () => {
+                if (radio.dataset.periodUrl) {
+                    window.location.href = radio.dataset.periodUrl;
+                }
+            });
+        });
+
+        // Alt panel içindeki sipariş arama ve Tümü/Aktif/Geçmiş sekmeleri
+        const pickerSearch = document.getElementById("pickerSearchInput");
+        let currentPickerTab = "*";
+
+        function filterPickerItems() {
+            const q = (pickerSearch ? pickerSearch.value : "").toLocaleLowerCase("tr-TR").trim();
+            document.querySelectorAll("#pickerOrderList .order-pick-item").forEach(item => {
+                if (item.dataset.pickOrder === "*") {
+                    item.classList.toggle("d-none", q.length > 0 || currentPickerTab !== "*");
+                    return;
+                }
+                const matchTab = currentPickerTab === "*" || item.dataset.pickState === currentPickerTab;
+                const matchText = item.textContent.toLocaleLowerCase("tr-TR").includes(q);
+                item.classList.toggle("d-none", !(matchTab && matchText));
+            });
+        }
+
+        if (pickerSearch) {
+            pickerSearch.addEventListener("input", filterPickerItems);
+        }
+        document.querySelectorAll('input[name="pickerTab"]').forEach(radio => {
+            radio.addEventListener("change", () => {
+                currentPickerTab = radio.value;
+                filterPickerItems();
+            });
+        });
+
+        // Sapma türü haplarına (Tümü / Eksik / Fazla) basılınca filtre formunu gönder
+        const diffForm = document.getElementById("diffReportFilterForm");
+        const diffTypeInput = document.getElementById("diffTypeInput");
+        document.querySelectorAll("[data-diff-pill]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                diffTypeInput.value = btn.dataset.diffPill;
+                document.getElementById("diffPageInput").value = "1";
+                diffForm.submit();
+            });
+        });
+    });
+</script>
+}

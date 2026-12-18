@@ -1,0 +1,538 @@
+﻿@model KnitFlow_UI.Models.PackagingBagsPageViewModel
+@{
+    Layout = "_OperatorLayout";
+    ViewData["Title"] = $"ORD-{Model.Order.OrderNo} Çuvallar";
+}
+
+@section Styles {
+    <style>
+        .bag-card {
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: var(--neu-base);
+            box-shadow: var(--neu-flat-sm);
+            transition: all 0.2s ease;
+        }
+
+            .bag-card.bag-completed {
+                border-color: rgba(45, 106, 79, 0.28);
+            }
+
+        .comp-tile {
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 8px 10px;
+            background: #fff;
+            transition: all 0.15s ease;
+        }
+
+            .comp-tile.comp-active {
+                border-color: var(--primary-color);
+                background: rgba(160, 81, 47, 0.05);
+            }
+
+            .comp-tile.comp-done {
+                border-color: rgba(45, 106, 79, 0.25);
+                background: rgba(45, 106, 79, 0.04);
+            }
+
+        .bag-header-toggle {
+            cursor: pointer;
+        }
+    </style>
+}
+
+@section TopBar {
+    <div class="border-bottom p-3 d-flex align-items-center justify-content-between sticky-top z-3 operator-topbar" style="background-color: var(--neu-base); box-shadow: var(--neu-flat-sm);">
+        <div class="d-flex align-items-center gap-2 operator-topbar-info">
+            <a asp-controller="Packaging" asp-action="Variants" asp-route-id="@Model.Order.OrderNo" class="btn btn-light border btn-sm py-2 px-3 flex-shrink-0">
+                <i class="bi bi-chevron-left"></i> Kırılımlar
+            </a>
+            <div style="min-width: 0;">
+                <h6 class="fw-bold m-0 text-dark text-truncate">ORD-@Model.Order.OrderNo</h6>
+                <span class="text-muted small d-block text-truncate">@Model.Order.CustomerName</span>
+            </div>
+        </div>
+        <span class="badge bg-primary-light badge-custom operator-topbar-badge">@Model.Order.OrderName</span>
+    </div>
+}
+
+<!-- Seçili Kırılım ve 1 Komple Bileşen Bilgisi -->
+<div class="p-3 mb-3 rounded-3" style="background-color: var(--neu-base); box-shadow: var(--neu-flat-sm);">
+    <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
+        <div>
+            <span class="text-muted small d-block" style="font-size: 11.5px;">Seçili Üretim Kırılımı</span>
+            <span class="fw-bold text-primary">
+                Renk: @Model.Distribution.Color | Beden: @Model.Distribution.Size | Parti: PRT-@Model.Distribution.BatchNo.ToString("D2")
+            </span>
+        </div>
+        <a asp-controller="Packaging" asp-action="Variants" asp-route-id="@Model.Order.OrderNo" class="btn btn-outline-secondary btn-sm fw-bold px-3">
+            <i class="bi bi-arrow-left-right"></i> Değiştir
+        </a>
+    </div>
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <span class="small text-muted fw-semibold">
+            <i class="bi bi-layers text-primary me-1"></i>1 Komple Bileşenleri:
+        </span>
+        <div class="d-flex flex-wrap gap-1">
+            @{
+                var headerCompNo = 1;
+            }
+            @foreach (var c in Model.Order.Components)
+            {
+                if (c.Multiplier > 1)
+                {
+                    <span class="badge bg-primary-light text-primary border fw-bold">@headerCompNo. @c.ComponentName (@(c.Multiplier)x)</span>
+                }
+                else
+                {
+                    <span class="badge bg-white text-dark border fw-semibold">@headerCompNo. @c.ComponentName (@(c.Multiplier)x)</span>
+                }
+                headerCompNo++;
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Kısa Kullanım Bilgisi -->
+<div class="mb-3">
+    <div class="longpress-tip py-2 px-3">
+        <i class="bi bi-check2-square text-primary fs-5"></i>
+        <span class="small">Çuval içindeki <strong>bileşenleri</strong> ayrı ayrı başlatıp bitirin. Tüm parçalar bitince çuval otomatik <strong>Tamamlandı</strong> olur.</span>
+    </div>
+</div>
+
+<!-- Hızlı Durum Filtresi -->
+<div class="d-flex gap-2 overflow-auto pb-2 mb-3">
+    <button type="button" class="filter-pill flex-fill text-center active" data-filter-group="opbags" data-filter-value="*">Tümü</button>
+    <button type="button" class="filter-pill flex-fill text-center" data-filter-group="opbags" data-filter-value="Üretimde">İşlenen</button>
+    <button type="button" class="filter-pill flex-fill text-center" data-filter-group="opbags" data-filter-value="Bekliyor">Bekleyen</button>
+    <button type="button" class="filter-pill flex-fill text-center" data-filter-group="opbags" data-filter-value="Tamamlandı">Biten</button>
+</div>
+
+<!-- Çuvallar Listesi -->
+@if (Model.Bags.Count == 0)
+{
+    <div class="card p-5 text-center text-muted">
+        <i class="bi bi-bag fs-1 mb-2"></i>
+        <h6 class="fw-bold text-dark">Bu Kırılımda Çuval Yok</h6>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-column gap-3" id="operatorBagsList">
+        @foreach (var bag in Model.Bags)
+        {
+            var bagLabel = $"BAG-{Model.Order.OrderNo}-{bag.BagNo:D2}";
+            var totalComp = bag.Components.Count;
+            var doneComp = 0;
+
+            foreach (var comp in bag.Components)
+            {
+                if (comp.Status == "Tamamlandı")
+                {
+                    doneComp++;
+                }
+            }
+
+            var isCompleted = bag.Status == "Tamamlandı";
+
+            var cardClass = "bag-card p-3";
+            var headerClass = "d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom bag-header-toggle";
+            var gridClass = "row g-2";
+            var chevronClass = "bi bi-chevron-up text-muted small";
+
+            if (isCompleted)
+            {
+                cardClass = "bag-card bag-completed p-3";
+                headerClass = "d-flex justify-content-between align-items-center bag-header-toggle";
+                gridClass = "row g-2 d-none";
+                chevronClass = "bi bi-chevron-down text-muted small";
+            }
+
+            <div class="@cardClass"
+                 data-filter-item="opbags"
+                 data-filter-key="@bag.Status"
+                 data-bag-id="@bag.BagId"
+                 data-bag-label="@bagLabel"
+                 data-bag-no="@bag.BagNo.ToString("D2")"
+                 data-color="@Model.Distribution.Color"
+                 data-size="@Model.Distribution.Size"
+                 data-party="PRT-@Model.Distribution.BatchNo.ToString("D2")"
+                 data-clear-note="">
+
+                <!-- Çuval Üst Başlığı (Dokununca Aç / Kapat) -->
+                <div class="@headerClass" data-bag-toggle>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-bold fs-5 text-dark">#@bag.BagNo.ToString("D2")</span>
+                        <div>
+                            <div class="fw-bold text-dark small">@bagLabel</div>
+                            @if (isCompleted && bag.ActualQty.HasValue)
+                            {
+                                var bagDiff = bag.ActualQty.Value - bag.PlannedQty;
+                                if (bagDiff < 0)
+                                {
+                                    <div class="text-under fw-semibold" style="font-size: 11.5px;">@bag.ActualQty / @bag.PlannedQty Komple (@bagDiff)</div>
+                                }
+                                else if (bagDiff > 0)
+                                {
+                                    <div class="text-over fw-semibold" style="font-size: 11.5px;">@bag.ActualQty / @bag.PlannedQty Komple (+@bagDiff)</div>
+                                }
+                                else
+                                {
+                                    <div class="text-success fw-semibold" style="font-size: 11.5px;">@bag.ActualQty / @bag.PlannedQty Komple (Tam)</div>
+                                }
+                            }
+                            else
+                            {
+                                <div class="text-muted" style="font-size: 11.5px;">Hedef: @bag.PlannedQty Komple</div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2">
+                        @if (bag.Status == "Tamamlandı")
+                        {
+                            <span class="badge bg-success-light badge-custom">
+                                <i class="bi bi-check-circle-fill"></i> Tamamlandı (@doneComp/@totalComp)
+                            </span>
+                        }
+                        else if (bag.Status == "Üretimde")
+                        {
+                            <span class="badge bg-primary-light badge-custom">
+                                <i class="bi bi-play-circle-fill"></i> Üretimde (@doneComp/@totalComp)
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-light text-dark border badge-custom">
+                                <i class="bi bi-clock-fill text-warning"></i> Bekliyor (@doneComp/@totalComp)
+                            </span>
+                        }
+                        <i class="@chevronClass" data-bag-chevron></i>
+                    </div>
+                </div>
+
+                <!-- Çuval Bileşenleri (Mobilde 2x2 Kompakt Grid) -->
+                <div class="@gridClass" data-bag-components>
+                    @{
+                        var compIdx = 1;
+                    }
+                    @foreach (var comp in bag.Components)
+                    {
+                        var compDisplayName = comp.ComponentName;
+                        if (comp.Multiplier > 1)
+                        {
+                            compDisplayName = $"{comp.ComponentName} ({comp.Multiplier}x)";
+                        }
+
+                        var tileClass = "comp-tile h-100 d-flex flex-column justify-content-between";
+                        if (comp.Status == "Tamamlandı")
+                        {
+                            tileClass = "comp-tile comp-done h-100 d-flex flex-column justify-content-between";
+                        }
+                        else if (comp.Status == "Üretimde")
+                        {
+                            tileClass = "comp-tile comp-active h-100 d-flex flex-column justify-content-between";
+                        }
+
+                        <div class="col-6 col-md-3">
+                            <div class="@tileClass">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold text-dark small">
+                                        @compIdx. @comp.ComponentName
+                                        @if (comp.Multiplier > 1)
+                                        {
+                                            <span class="text-primary">(@(comp.Multiplier)x)</span>
+                                        }
+                                    </span>
+
+                                    @if (comp.Status == "Tamamlandı")
+                                    {
+                                        <span class="badge bg-success-light text-success px-2 py-0" style="font-size: 10px;">Bitti</span>
+                                    }
+                                    else if (comp.Status == "Üretimde")
+                                    {
+                                        <span class="badge bg-primary-light px-2 py-0" style="font-size: 10px;">İşleniyor</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-light text-muted border px-2 py-0" style="font-size: 10px;">@comp.PlannedQty Adet</span>
+                                    }
+                                </div>
+
+                                @if (comp.Status == "Bekliyor")
+                                {
+                                    <button type="button"
+                                            class="btn btn-primary btn-sm w-100 py-1 fw-bold"
+                                            data-sheet-open="sheetStart"
+                                            data-comp-id="@comp.BagComponentId"
+                                            data-comp-name="@compDisplayName"
+                                            data-planned-qty="@comp.PlannedQty">
+                                        <i class="bi bi-play-fill me-1"></i>Başlat
+                                    </button>
+                                }
+                                else if (comp.Status == "Üretimde")
+                                {
+                                    <button type="button"
+                                            class="btn btn-success btn-sm w-100 py-1 fw-bold"
+                                            data-sheet-open="sheetFinish"
+                                            data-comp-id="@comp.BagComponentId"
+                                            data-comp-name="@compDisplayName"
+                                            data-planned-qty="@comp.PlannedQty"
+                                            data-actual-qty="@comp.PlannedQty">
+                                        <i class="bi bi-check-lg me-1"></i>Bitir (@comp.PlannedQty)
+                                    </button>
+                                }
+                                else
+                                {
+                                    var actual = comp.PlannedQty;
+                                    if (comp.ActualQty.HasValue)
+                                    {
+                                        actual = comp.ActualQty.Value;
+                                    }
+
+                                    var cDiff = actual - comp.PlannedQty;
+                                    var btnColor = "text-success";
+                                    var diffShort = "";
+                                    var diffFull = $"Tam ({actual} Adet)";
+
+                                    if (cDiff < 0)
+                                    {
+                                        btnColor = "text-under";
+                                        diffShort = $" ({cDiff})";
+                                        diffFull = $"{cDiff} adet eksik";
+                                    }
+                                    else if (cDiff > 0)
+                                    {
+                                        btnColor = "text-over";
+                                        diffShort = $" (+{cDiff})";
+                                        diffFull = $"+{cDiff} adet fazla";
+                                    }
+
+                                    var startText = "-";
+                                    if (comp.StartedAt.HasValue)
+                                    {
+                                        startText = comp.StartedAt.Value.ToLocalTime().ToString("dd.MM HH:mm");
+                                    }
+
+                                    var endText = "-";
+                                    if (comp.CompletedAt.HasValue)
+                                    {
+                                        endText = comp.CompletedAt.Value.ToLocalTime().ToString("dd.MM HH:mm");
+                                    }
+
+                                    var opText = "-";
+                                    if (!string.IsNullOrWhiteSpace(comp.OperatorName))
+                                    {
+                                        opText = comp.OperatorName;
+                                    }
+
+                                    var noteText = "-";
+                                    if (!string.IsNullOrWhiteSpace(bag.DeviationNote))
+                                    {
+                                        noteText = bag.DeviationNote;
+                                    }
+
+                                    <button type="button"
+                                            class="btn btn-light border btn-sm w-100 py-1 @btnColor fw-semibold"
+                                            data-sheet-open="sheetDetail"
+                                            data-comp-id="@comp.BagComponentId"
+                                            data-comp-name="@compDisplayName"
+                                            data-planned-qty="@comp.PlannedQty"
+                                            data-actual-qty="@actual"
+                                            data-diff="@diffFull"
+                                            data-start-time="@startText"
+                                            data-end-time="@endText"
+                                            data-operator="@opText"
+                                            data-note="@noteText">
+                                        <i class="bi bi-check-circle-fill me-1"></i>@actual Adet@(diffShort)
+                                    </button>
+                                }
+                            </div>
+                        </div>
+
+                        compIdx++;
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<!-- ===============================================================
+     ALT PANELLER (BOTTOM SHEETS): BAŞLAT / BİTİR / KÜNYE
+     =============================================================== -->
+<!-- 1. PANEL: Bileşen Başlat -->
+<div class="bottom-sheet" id="sheetStart">
+    <div class="bottom-sheet-drag-handle"></div>
+    <div class="bottom-sheet-header">
+        <h5 class="m-0 fw-bold">Bileşen Paketleme Başlat</h5>
+        <button type="button" class="btn-close" data-sheet-close></button>
+    </div>
+    <form method="post" asp-controller="Packaging" asp-action="StartComponent">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="orderNo" value="@Model.Order.OrderNo" />
+        <input type="hidden" name="distributionId" value="@Model.Distribution.DistributionId" />
+        <input type="hidden" name="bagComponentId" data-fill="compId" />
+
+        <div class="text-center mb-3 p-3 rounded-3" style="background: var(--surface-2); border: 1px solid var(--line);">
+            <span class="badge bg-primary-light text-primary mb-1">
+                Çuval #<span data-fill="bagNo">01</span> (<span data-fill="bagLabel">BAG</span>)
+            </span>
+            <h3 class="fw-bold text-dark m-0 mt-1"><span data-fill="compName">Parça</span> Parçası</h3>
+            <div class="small text-muted mt-1">
+                Hedef Miktar: <strong data-fill="plannedQty">50</strong> Adet
+            </div>
+        </div>
+
+        <div class="alert alert-light small text-muted mb-3 py-2">
+            <i class="bi bi-info-circle text-primary me-1"></i> Bu çuvalın <strong data-fill="compName">seçili</strong> bileşeni için başlama saati kaydedilecektir.
+        </div>
+
+        <div class="d-flex flex-column gap-2">
+            <button type="submit" class="btn btn-giant btn-primary">
+                <i class="bi bi-play-fill fs-4"></i> Bileşeni Başlat
+            </button>
+            <button type="button" class="btn btn-outline-secondary py-2" data-sheet-close>Vazgeç</button>
+        </div>
+    </form>
+</div>
+
+<!-- 2. PANEL: Bileşeni Tamamla -->
+<div class="bottom-sheet" id="sheetFinish">
+    <div class="bottom-sheet-drag-handle"></div>
+    <div class="bottom-sheet-header">
+        <h5 class="m-0 fw-bold">Bileşeni Tamamla</h5>
+        <button type="button" class="btn-close" data-sheet-close></button>
+    </div>
+    <form method="post" asp-controller="Packaging" asp-action="CompleteComponent">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="orderNo" value="@Model.Order.OrderNo" />
+        <input type="hidden" name="distributionId" value="@Model.Distribution.DistributionId" />
+        <input type="hidden" name="bagComponentId" data-fill="compId" />
+
+        <div class="text-center mb-3 p-2 rounded-3" style="background: var(--surface-2); border: 1px solid var(--line);">
+            <span class="badge bg-primary-light text-primary">
+                Çuval #<span data-fill="bagNo">01</span> (<span data-fill="bagLabel">BAG</span>)
+            </span>
+            <h4 class="fw-bold text-dark m-0 mt-1"><span data-fill="compName">Parça</span> Parçası</h4>
+            <div class="small text-muted">
+                Planlanan: <strong data-qty-planned data-fill="plannedQty">50</strong> Adet
+            </div>
+        </div>
+
+        <div class="bg-light p-3 rounded border mb-3">
+            <label class="form-label fw-bold text-dark d-flex justify-content-between align-items-center">
+                <span>Tamamlanan Parça Adedi</span>
+                <span class="qty-diff" data-qty-diff>Planlanan adet</span>
+            </label>
+
+            <div class="qty-stepper mb-2">
+                <button type="button" class="btn btn-outline-secondary" data-qty-step="-5" data-qty-for="actualQtyInput">-5</button>
+                <button type="button" class="btn btn-outline-secondary" data-qty-step="-1" data-qty-for="actualQtyInput">-1</button>
+                <input type="number" class="form-control" id="actualQtyInput" name="actualQty" min="0" required data-qty-actual data-fill="actualQty" value="50" />
+                <button type="button" class="btn btn-outline-secondary" data-qty-step="+1" data-qty-for="actualQtyInput">+1</button>
+                <button type="button" class="btn btn-outline-secondary" data-qty-step="+5" data-qty-for="actualQtyInput">+5</button>
+            </div>
+            <p class="text-muted small mb-0" style="font-size: 11.5px;">
+                Çuvaldaki tüm bileşenler tamamlandığında çuval otomatik olarak <strong>Tamamlandı</strong> olur.
+            </p>
+        </div>
+
+        <!-- Eksik/Fazla girilince app.js otomatik gösterir -->
+        <div class="mb-3 d-none" data-qty-note>
+            <label class="form-label small fw-bold">Eksik / Fazla Nedeni (İsteğe Bağlı)</label>
+            <input type="text" class="form-control" name="deviationNote" data-fill="clearNote" placeholder="Örn: İplik bitti / 2 parça defolu ayrıldı" />
+        </div>
+
+        <div class="d-flex flex-column gap-2">
+            <button type="submit" class="btn btn-giant btn-success">
+                <i class="bi bi-check-lg fs-4"></i> Parçayı Tamamla ve Kaydet
+            </button>
+            <button type="button" class="btn btn-light border py-2" data-sheet-close>İptal</button>
+        </div>
+    </form>
+</div>
+
+<!-- 3. PANEL: Tamamlanan Bileşen Künyesi -->
+<div class="bottom-sheet" id="sheetDetail">
+    <div class="bottom-sheet-drag-handle"></div>
+    <div class="bottom-sheet-header mb-3">
+        <div>
+            <span class="text-muted small d-block">Tamamlanan Parça Künyesi</span>
+            <h5 class="m-0 fw-bold text-dark d-flex align-items-center gap-2">
+                <span data-fill="bagLabel">BAG</span> &bull; <span class="text-primary" data-fill="compName">Parça</span>
+            </h5>
+        </div>
+        <button type="button" class="btn-close" data-sheet-close aria-label="Kapat"></button>
+    </div>
+
+    <div class="p-3 rounded-3 mb-3" style="background-color: var(--surface-2); border: 1px solid var(--line);">
+        <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+            <div>
+                <span class="small text-muted d-block">Kırılım &amp; Parça</span>
+                <strong class="text-dark">
+                    <span data-fill="color">-</span> / <span data-fill="size">-</span> (<span data-fill="party">-</span>) &mdash; <span data-fill="compName">-</span>
+                </strong>
+            </div>
+            <span class="badge bg-success-light badge-custom">Bitti</span>
+        </div>
+
+        <div class="row g-2 mb-2 pb-2 border-bottom text-start">
+            <div class="col-7">
+                <span class="small text-muted d-block">Planlanan / Gerçekleşen</span>
+                <div class="small text-dark mt-1">
+                    <span data-fill="plannedQty">0</span> plan &rarr; <strong class="fs-6" data-fill="actualQty">0</strong> adet
+                </div>
+            </div>
+            <div class="col-5 text-end">
+                <span class="small text-muted d-block">Durum</span>
+                <div class="mt-1">
+                    <span class="qty-diff qty-diff-equal" data-fill="diff">Tam</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center text-muted small mb-1">
+            <span><i class="bi bi-person me-1"></i>Operatör: <strong class="text-dark" data-fill="operator">-</strong></span>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center text-muted small">
+            <span><i class="bi bi-clock me-1"></i><span data-fill="startTime">-</span> &rarr; <span data-fill="endTime">-</span></span>
+        </div>
+
+        <div class="small text-muted fst-italic mt-2 pt-2 border-top">
+            <i class="bi bi-chat-left-text me-1"></i> <span data-fill="note">-</span>
+        </div>
+    </div>
+
+    <button type="button" class="btn btn-outline-secondary py-2 w-100" data-sheet-close>Kapat</button>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            // Çuval başlığına tıklayınca bileşen listesini aç / kapat
+            document.querySelectorAll("[data-bag-toggle]").forEach(header => {
+                header.addEventListener("click", () => {
+                    const card = header.closest(".bag-card");
+                    const body = card.querySelector("[data-bag-components]");
+                    const chev = card.querySelector("[data-bag-chevron]");
+                    if (!body) return;
+
+                    const hidden = body.classList.toggle("d-none");
+                    header.classList.toggle("pb-2", !hidden);
+                    header.classList.toggle("mb-2", !hidden);
+                    header.classList.toggle("border-bottom", !hidden);
+
+                    if (chev) {
+                        chev.className = hidden
+                            ? "bi bi-chevron-down text-muted small"
+                            : "bi bi-chevron-up text-muted small";
+                    }
+                });
+            });
+        });
+    </script>
+}

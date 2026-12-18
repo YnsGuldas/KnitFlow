@@ -1,0 +1,310 @@
+@model List<KnitFlow_UI.Models.UserItemViewModel>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Kullanıcı Yönetimi";
+    ViewData["TopTitle"] = "Sistem Yönetimi";
+}
+
+<!-- Başlık ve Yeni Kullanıcı Butonu -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h4 class="fw-bold m-0 text-dark">Kullanıcı Yönetimi</h4>
+        <p class="text-muted small mb-0">Sistemde yetkili admin ve operatör listesi (@Model.Count kayıt)</p>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3 py-2" data-bs-toggle="modal" data-bs-target="#addUserModal">
+        <i class="bi bi-person-plus"></i> Yeni Kullanıcı Ekle
+    </button>
+</div>
+
+<!-- Kompakt Arama ve Rol Filtresi -->
+<div class="card p-2 p-md-3 mb-3">
+    <div class="row g-2 align-items-center">
+        <div class="col-12 col-md-5">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" class="form-control border-start-0" placeholder="Ad, kullanıcı adı veya rol ara..." data-search-target="usersTable">
+            </div>
+        </div>
+        <div class="col-12 col-md-7">
+            <div class="filter-pills-scroll justify-content-md-end">
+                <button type="button" class="btn btn-sm filter-pill active" data-filter-group="users" data-filter-value="*">Tümü</button>
+                <button type="button" class="btn btn-sm filter-pill" data-filter-group="users" data-filter-value="Admin">Admin</button>
+                <button type="button" class="btn btn-sm filter-pill" data-filter-group="users" data-filter-value="Operatör">Operatör</button>
+                <button type="button" class="btn btn-sm filter-pill" data-filter-group="users" data-filter-value="Pasif">Pasif</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Kullanıcı Listesi (Masaüstü & Mobil Ortak Kompakt Tablo) -->
+<div class="table-custom-wrapper">
+    <div class="table-responsive">
+        <table class="table table-custom users-table align-middle m-0" id="usersTable">
+            <thead>
+                <tr>
+                    <th class="d-none d-md-table-cell" style="width: 60px;">ID</th>
+                    <th>Kullanıcı</th>
+                    <th class="d-none d-md-table-cell">Kullanıcı Adı</th>
+                    <th class="d-none d-md-table-cell">Rol</th>
+                    <th class="d-none d-md-table-cell">Durum</th>
+                    <th class="text-end" style="width: 240px;">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">
+                            <i class="bi bi-people fs-4 d-block mb-1"></i> Sistemde kayıtlı kullanıcı bulunamadı.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var user in Model)
+                    {
+                        var filterKey = user.Role;
+                        var statusText = "Aktif";
+                        var statusDotClass = "text-success";
+                        if (!user.IsActive)
+                        {
+                            filterKey = "Pasif";
+                            statusText = "Pasif";
+                            statusDotClass = "text-danger";
+                        }
+
+                        var roleBadgeClass = "bg-light text-dark border";
+                        if (user.Role == "Admin")
+                        {
+                            roleBadgeClass = "bg-primary-light";
+                        }
+
+                        <tr data-filter-item="users"
+                            data-filter-key="@filterKey"
+                            data-user-id="@user.UserId"
+                            data-full-name="@user.FullName"
+                            data-username="@user.UserName"
+                            data-role="@user.Role"
+                            data-status="@statusText"
+                            data-password="">
+                            <td class="d-none d-md-table-cell"><span class="fw-bold text-muted">#@user.UserId</span></td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="fw-bold text-dark">@user.FullName</span>
+                                    <span class="badge @roleBadgeClass px-2 py-0 d-md-none" style="font-size: 11px;">@user.Role</span>
+                                    <span class="@statusDotClass d-md-none" title="@statusText" style="font-size: 10px;">
+                                        <i class="bi bi-circle-fill"></i>
+                                    </span>
+                                </div>
+                                <div class="d-md-none text-muted" style="font-size: 11.5px;">
+                                    <span>#@user.UserId</span> &bull; <code>@user.UserName</code>
+                                </div>
+                            </td>
+                            <td class="d-none d-md-table-cell"><code>@user.UserName</code></td>
+                            <td class="d-none d-md-table-cell"><span class="badge @roleBadgeClass badge-custom">@user.Role</span></td>
+                            <td class="d-none d-md-table-cell">
+                                @if (user.IsActive)
+                                {
+                                    <span class="badge bg-success-light badge-custom"><i class="bi bi-check-circle-fill"></i> Aktif</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger-light badge-custom"><i class="bi bi-x-circle-fill"></i> Pasif</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1 justify-content-end align-items-center">
+                                    <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-2 px-md-3 py-1"
+                                            data-sheet-open="sheetEditUser"
+                                            title="Kullanıcıyı ve Şifreyi Düzenle">
+                                        <i class="bi bi-pencil-square"></i> <span class="d-none d-sm-inline">Düzenle</span>
+                                    </button>
+
+                                    <form method="post" asp-controller="Users" asp-action="ToggleStatus" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@user.UserId" />
+                                        @if (user.IsActive)
+                                        {
+                                            <button type="submit" class="btn btn-outline-secondary btn-sm fw-semibold px-2 py-1" title="Pasif Yap">
+                                                <i class="bi bi-pause-circle d-md-none"></i><span class="d-none d-md-inline">Pasif Yap</span>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="submit" class="btn btn-outline-success btn-sm fw-semibold px-2 py-1" title="Aktif Yap">
+                                                <i class="bi bi-check-circle d-md-none"></i><span class="d-none d-md-inline">Aktif Yap</span>
+                                            </button>
+                                        }
+                                    </form>
+
+                                    <form method="post" asp-controller="Users" asp-action="Delete"
+                                          data-confirm="@user.FullName kullanıcısını silmek istediğinize emin misiniz?" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@user.UserId" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm px-2 py-1" title="Sil">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ALT PANEL: Kullanıcı Düzenle & Şifre Güncelle -->
+<div class="bottom-sheet" id="sheetEditUser">
+    <div class="bottom-sheet-drag-handle"></div>
+    <div class="bottom-sheet-header mb-3">
+        <div>
+            <span class="text-muted small d-block" style="font-size: 11.5px;">Kullanıcı Bilgileri &amp; Şifre Güncelleme</span>
+            <h5 class="m-0 fw-bold text-dark d-flex align-items-center gap-2">
+                <span data-fill="fullName"></span>
+                <code class="text-primary fw-semibold" style="font-size: 12.5px;" data-fill="username"></code>
+            </h5>
+        </div>
+        <button type="button" class="btn-close" data-sheet-close aria-label="Kapat"></button>
+    </div>
+
+    <form method="post" asp-controller="Users" asp-action="Edit">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="userId" data-fill="userId" />
+
+        <div class="row g-2 mb-2">
+            <div class="col-12 col-sm-6">
+                <label class="form-label small fw-bold mb-1">Adı Soyadı</label>
+                <input type="text" class="form-control form-control-sm" name="fullName" data-fill="fullName" required />
+            </div>
+            <div class="col-12 col-sm-6">
+                <label class="form-label small fw-bold mb-1">Kullanıcı Adı</label>
+                <input type="text" class="form-control form-control-sm" name="userName" data-fill="username" required />
+            </div>
+        </div>
+
+        <div class="mb-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label small fw-bold m-0"><i class="bi bi-key-fill text-primary me-1"></i>Yeni Şifre</label>
+                <span class="text-muted" style="font-size: 11px;">Boş bırakılırsa mevcut şifre korunur</span>
+            </div>
+            <div class="input-group input-group-sm">
+                <input type="password" class="form-control" id="editUserPassword" name="newPassword" data-fill="password" placeholder="Yeni şifre belirlemek için yazın..." autocomplete="new-password" />
+                <button type="button" class="btn btn-outline-secondary px-3" data-toggle-pass="editUserPassword" title="Şifreyi Göster/Gizle">
+                    <i class="bi bi-eye"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+            <div class="col-6">
+                <label class="form-label small fw-bold mb-1 d-block">Sistem Rolü</label>
+                <div class="status-segmented-control">
+                    <label class="status-option">
+                        <input type="radio" name="role" value="Operatör" class="d-none status-radio" checked />
+                        <span class="status-pill">Operatör</span>
+                    </label>
+                    <label class="status-option">
+                        <input type="radio" name="role" value="Admin" class="d-none status-radio" />
+                        <span class="status-pill">Admin</span>
+                    </label>
+                </div>
+            </div>
+            <div class="col-6">
+                <label class="form-label small fw-bold mb-1 d-block">Durum</label>
+                <div class="status-segmented-control">
+                    <label class="status-option">
+                        <input type="radio" name="status" value="Aktif" class="d-none status-radio" checked />
+                        <span class="status-pill">Aktif</span>
+                    </label>
+                    <label class="status-option">
+                        <input type="radio" name="status" value="Pasif" class="d-none status-radio" />
+                        <span class="status-pill">Pasif</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-light border py-2 flex-grow-1" data-sheet-close>İptal</button>
+            <button type="submit" class="btn btn-primary py-2 flex-grow-1 fw-semibold">
+                <i class="bi bi-check2-circle me-1"></i> Değişiklikleri Kaydet
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Modal: Yeni Kullanıcı Ekle -->
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-md">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-person-plus text-primary me-2"></i>Yeni Kullanıcı Ekle</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" asp-controller="Users" asp-action="Create">
+                @Html.AntiForgeryToken()
+                <div class="modal-body py-3">
+                    <div class="row g-2 mb-2">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold mb-1">Adı Soyadı</label>
+                            <input type="text" class="form-control form-control-sm" name="FullName" placeholder="Örn: Ali Yılmaz" required />
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold mb-1">Kullanıcı Adı</label>
+                            <input type="text" class="form-control form-control-sm" name="UserName" placeholder="Örn: ali.op" required />
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold mb-1">Şifre</label>
+                        <div class="input-group input-group-sm">
+                            <input type="password" class="form-control" id="newUserPassword" name="Password" placeholder="••••••••" required />
+                            <button type="button" class="btn btn-outline-secondary px-3" data-toggle-pass="newUserPassword" title="Şifreyi Göster/Gizle">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label small fw-bold mb-1 d-block">Sistem Rolü</label>
+                        <div class="status-segmented-control">
+                            <label class="status-option">
+                                <input type="radio" name="Role" value="Operatör" class="d-none status-radio" checked />
+                                <span class="status-pill">Operatör</span>
+                            </label>
+                            <label class="status-option">
+                                <input type="radio" name="Role" value="Admin" class="d-none status-radio" />
+                                <span class="status-pill">Admin</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0 d-flex gap-2">
+                    <button type="button" class="btn btn-light border flex-grow-1" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-primary flex-grow-1">Kullanıcıyı Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        document.querySelectorAll("[data-toggle-pass]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const input = document.getElementById(btn.dataset.togglePass);
+                if (!input) return;
+
+                if (input.type === "password") {
+                    input.type = "text";
+                    btn.querySelector("i").className = "bi bi-eye-slash";
+                } else {
+                    input.type = "password";
+                    btn.querySelector("i").className = "bi bi-eye";
+                }
+            });
+        });
+    });
+</script>
+}

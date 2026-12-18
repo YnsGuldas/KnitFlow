@@ -1,0 +1,101 @@
+﻿@model List<KnitFlow_UI.Models.OrderListItemViewModel>
+@{
+    Layout = "_OperatorLayout";
+    ViewData["Title"] = "Operatör Paneli";
+}
+
+@section TopBar {
+    <div class="border-bottom p-3 d-flex align-items-center justify-content-between sticky-top z-3 operator-topbar" style="background-color: var(--neu-base); box-shadow: var(--neu-flat-sm);">
+        <div class="d-flex align-items-center gap-2 operator-topbar-info">
+            <img src="~/assets/logo-mark.png" alt="Güldaş Triko Logo" style="height: 32px; width: auto;">
+            <div style="min-width: 0;">
+                <h6 class="fw-bold m-0 text-dark text-truncate">Operatör Ekranı</h6>
+                <span class="text-muted small d-block text-truncate">@User.Identity?.Name</span>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            @if (User.IsInRole("Admin"))
+            {
+                <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary btn-sm px-2">
+                    <i class="bi bi-shield-lock"></i> <span class="d-none d-sm-inline">Admin</span>
+                </a>
+            }
+            <button type="button" class="btn btn-outline-danger btn-sm px-3" onclick="document.getElementById('opLogoutForm').submit();">
+                <i class="bi bi-box-arrow-left"></i> Çıkış
+            </button>
+        </div>
+    </div>
+}
+
+<div class="mb-3">
+    <h4 class="fw-bold m-0">Aktif Siparişler</h4>
+    <p class="text-muted small mb-0">Paketleme yapacağınız iş emrini seçin (@Model.Count aktif sipariş).</p>
+</div>
+
+<!-- Arama Formu -->
+<form method="get" asp-controller="Packaging" asp-action="Index" class="mb-3">
+    <div class="input-group">
+        <span class="input-group-text border-end-0" style="background-color: var(--neu-base);"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" class="form-control border-start-0" name="search" value="@ViewBag.Search" placeholder="Sipariş no, müşteri veya model ara..." />
+        <button type="submit" class="btn btn-outline-primary btn-sm px-3">Ara</button>
+    </div>
+</form>
+
+<!-- Aktif Sipariş Kartları -->
+@if (Model.Count == 0)
+{
+    <div class="card p-5 text-center text-muted">
+        <i class="bi bi-check2-circle fs-1 text-success mb-2"></i>
+        <h6 class="fw-bold text-dark">Aktif Sipariş Bulunmuyor</h6>
+        <p class="small mb-0">Şu an paketlenecek açık iş emri yok.</p>
+    </div>
+}
+else
+{
+    @foreach (var order in Model)
+    {
+        var pct = 0;
+        if (order.PlannedQty > 0)
+        {
+            pct = Math.Min(100, (int)Math.Round((double)order.PackedQty * 100 / order.PlannedQty));
+        }
+
+        var badgeClass = "bg-warning-light text-warning";
+        var statusIcon = "bi-clock-fill";
+        var statusText = "Henüz Başlamadı";
+        if (order.Status == "Üretimde")
+        {
+            badgeClass = "bg-primary-light";
+            statusIcon = "bi-play-circle-fill";
+            statusText = "Paketleme Sürüyor";
+        }
+
+        <a asp-controller="Packaging" asp-action="Variants" asp-route-id="@order.OrderNo" class="order-card-touch">
+            <div class="d-flex justify-content-between align-items-start mb-2 gap-2">
+                <div>
+                    <span class="badge @badgeClass badge-custom mb-1">ORD-@order.OrderNo</span>
+                    <h5 class="fw-bold mb-0 text-dark">@order.CustomerName</h5>
+                    <span class="text-muted small">@order.OrderName</span>
+                </div>
+                <span class="badge @badgeClass badge-custom flex-shrink-0">
+                    <i class="bi @statusIcon"></i> @statusText
+                </span>
+            </div>
+
+            <div class="d-flex justify-content-between text-muted mt-3 mb-1" style="font-size: 13px;">
+                <span>İlerleme Miktarı (@order.CompletedBags / @order.TotalBags Çuval)</span>
+                <span class="fw-bold text-dark">@order.PackedQty.ToString("N0") / @order.PlannedQty.ToString("N0") Adet</span>
+            </div>
+            <div class="progress" style="height: 8px;">
+                <div class="progress-bar progress-bar-custom" style="width: @pct%;"></div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+                <span class="text-muted small"><i class="bi bi-calendar3 me-1"></i>Termin: @order.DeliveryDate.ToString("dd.MM.yyyy")</span>
+                <span class="btn btn-primary btn-sm px-3 fw-bold">
+                    Paketlemeye Git <i class="bi bi-chevron-right ms-1"></i>
+                </span>
+            </div>
+        </a>
+    }
+}

@@ -1,0 +1,178 @@
+﻿@model List<KnitFlow_UI.Models.BannedIpViewModel>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Engellenen IP'ler";
+    ViewData["TopTitle"] = "Güvenlik Yönetimi";
+
+    var totalFailed = 0;
+    foreach (var item in Model)
+    {
+        totalFailed += item.FailedCount;
+    }
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h4 class="fw-bold m-0 text-dark">Engellenen IP Adresleri</h4>
+        <p class="text-muted small mb-0">Üst üste 3 hatalı giriş denemesi sonucu geçici olarak engellenen istemciler</p>
+    </div>
+    <span class="badge bg-danger-light badge-custom py-2 px-3">
+        <i class="bi bi-shield-lock-fill"></i> Brute-Force Koruması Aktif
+    </span>
+</div>
+
+<!-- Özet Kartları -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-4">
+        <div class="card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="text-muted small fw-medium">Aktif Engelli IP</span>
+                <span class="bg-danger-light p-2 rounded-circle d-flex align-items-center"><i class="bi bi-slash-circle"></i></span>
+            </div>
+            <h3 class="fw-bold m-0 text-danger">@Model.Count</h3>
+            <span class="text-muted" style="font-size: 11.5px;">Şu an girişi kapalı</span>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4">
+        <div class="card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="text-muted small fw-medium">Toplam Hatalı Deneme</span>
+                <span class="bg-warning-light p-2 rounded-circle d-flex align-items-center"><i class="bi bi-exclamation-triangle"></i></span>
+            </div>
+            <h3 class="fw-bold m-0 text-dark">@totalFailed</h3>
+            <span class="text-muted" style="font-size: 11.5px;">Engellenen IP denemeleri</span>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+        <div class="card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="text-muted small fw-medium">Güvenlik Kuralı</span>
+                <span class="bg-primary-light p-2 rounded-circle d-flex align-items-center"><i class="bi bi-shield-check"></i></span>
+            </div>
+            <h5 class="fw-bold m-0 mt-1 text-dark">3 Hata &rarr; 24 Saat</h5>
+            <span class="text-muted mt-1" style="font-size: 11.5px;">Admin istediği an engeli kaldırabilir</span>
+        </div>
+    </div>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="card p-5 text-center">
+        <div class="text-success fs-1 mb-2"><i class="bi bi-shield-check"></i></div>
+        <h6 class="fw-bold text-dark">Şu Anda Engelli IP Adresi Bulunmuyor</h6>
+        <p class="text-muted small mb-0">Tüm istemciler sisteme normal şekilde giriş yapabilir.</p>
+    </div>
+}
+else
+{
+    <!-- Arama Çubuğu -->
+    <div class="card p-2 p-md-3 mb-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" class="form-control border-start-0" placeholder="IP adresi veya son denenen kullanıcı ara..." data-search-target="bannedIpsTable">
+                </div>
+            </div>
+            <div class="col-12 col-md-6 text-md-end">
+                <span class="text-muted small" style="font-size: 12px;">
+                    <i class="bi bi-info-circle me-1 text-primary"></i>Engel kaldırıldığında <code>LoginAttempts</code> sayacı sıfırlanır.
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Masaüstü Tablo -->
+    <div class="table-custom-wrapper d-none d-md-block">
+        <div class="table-responsive">
+            <table class="table table-custom banned-ip-table align-middle m-0" id="bannedIpsTable">
+                <thead>
+                    <tr>
+                        <th style="width: 60px;">#</th>
+                        <th>IP Adresi</th>
+                        <th>Son Denenen Kullanıcı</th>
+                        <th class="text-center">Hatalı Deneme</th>
+                        <th>Son Deneme</th>
+                        <th>Engel Bitişi &amp; Kalan Süre</th>
+                        <th class="text-end" style="width: 155px;">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        var kalan = item.BannedUntil.HasValue ? item.BannedUntil.Value - DateTime.UtcNow : TimeSpan.Zero;
+                        var kalanText = kalan.TotalMinutes > 0
+                            ? $"{(int)kalan.TotalHours} sa {kalan.Minutes} dk kaldı"
+                            : "Süresi doldu";
+
+                        <tr>
+                            <td><span class="fw-bold text-muted">#@item.AttemptId</span></td>
+                            <td><code class="fw-bold">@item.IpAddress</code></td>
+                            <td><span class="fw-semibold text-dark">@(string.IsNullOrWhiteSpace(item.LastUserName) ? "-" : item.LastUserName)</span></td>
+                            <td class="text-center"><span class="badge bg-danger-light badge-custom">@item.FailedCount Hata</span></td>
+                            <td class="text-muted small">@item.LastAttemptAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>
+                                <div class="fw-semibold text-dark small">
+                                    @(item.BannedUntil.HasValue ? item.BannedUntil.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : "-")
+                                </div>
+                                <div class="text-danger" style="font-size: 11.5px;">
+                                    <i class="bi bi-hourglass-split me-1"></i>@kalanText
+                                </div>
+                            </td>
+                            <td class="text-end">
+                                <form method="post" asp-controller="BannedIps" asp-action="Unban" class="d-inline"
+                                      data-confirm="@item.IpAddress IP adresinin giriş engelini kaldırmak istediğinize emin misiniz?">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@item.AttemptId" />
+                                    <input type="hidden" name="ipAddress" value="@item.IpAddress" />
+                                    <button type="submit" class="btn btn-outline-success btn-sm fw-semibold px-3 py-1">
+                                        <i class="bi bi-unlock me-1"></i>Engeli Kaldır
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Mobil Kartlar -->
+    <div class="d-md-none d-flex flex-column gap-2">
+        @foreach (var item in Model)
+        {
+            var kalan = item.BannedUntil.HasValue ? item.BannedUntil.Value - DateTime.UtcNow : TimeSpan.Zero;
+            var kalanText = kalan.TotalMinutes > 0
+                ? $"{(int)kalan.TotalHours} sa {kalan.Minutes} dk"
+                : "Süresi doldu";
+
+            <div class="card p-3" data-search-group="bannedIpsTable">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <code class="fw-bold fs-6">@item.IpAddress</code>
+                    <span class="badge bg-danger-light badge-custom">@item.FailedCount Hata</span>
+                </div>
+                <div class="small text-muted mb-2">
+                    Denenen: <strong class="text-dark">@(string.IsNullOrWhiteSpace(item.LastUserName) ? "-" : item.LastUserName)</strong>
+                    &bull; Son: @item.LastAttemptAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                </div>
+                <div class="p-2 rounded-3 mb-2 border" style="background: var(--surface-2);">
+                    <div class="d-flex justify-content-between align-items-center small">
+                        <span class="text-muted">Açılma: <strong class="text-dark">@(item.BannedUntil.HasValue ? item.BannedUntil.Value.ToLocalTime().ToString("dd.MM HH:mm") : "-")</strong></span>
+                        <span class="text-danger fw-semibold"><i class="bi bi-hourglass-split me-1"></i>@kalanText</span>
+                    </div>
+                </div>
+                <form method="post" asp-controller="BannedIps" asp-action="Unban"
+                      data-confirm="@item.IpAddress IP adresinin giriş engelini kaldırmak istediğinize emin misiniz?">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@item.AttemptId" />
+                    <input type="hidden" name="ipAddress" value="@item.IpAddress" />
+                    <button type="submit" class="btn btn-outline-success btn-sm w-100 py-2 fw-semibold">
+                        <i class="bi bi-unlock me-1"></i> Engeli Kaldır
+                    </button>
+                </form>
+            </div>
+        }
+    </div>
+}

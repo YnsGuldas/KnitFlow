@@ -1,0 +1,127 @@
+﻿@model KnitFlow_UI.Models.OrderDetailViewModel
+@{
+    Layout = "_OperatorLayout";
+    ViewData["Title"] = $"ORD-{Model.OrderNo} Kırılımlar";
+}
+
+@section TopBar {
+    <div class="border-bottom p-3 d-flex align-items-center justify-content-between sticky-top z-3 operator-topbar" style="background-color: var(--neu-base); box-shadow: var(--neu-flat-sm);">
+        <div class="d-flex align-items-center gap-2 operator-topbar-info">
+            <a asp-controller="Packaging" asp-action="Index" class="btn btn-light border btn-sm py-2 px-3 flex-shrink-0">
+                <i class="bi bi-chevron-left"></i> Geri
+            </a>
+            <div style="min-width: 0;">
+                <h6 class="fw-bold m-0 text-dark text-truncate">ORD-@Model.OrderNo</h6>
+                <span class="text-muted small d-block text-truncate">@Model.CustomerName</span>
+            </div>
+        </div>
+        <span class="badge bg-primary-light badge-custom operator-topbar-badge">@Model.OrderName</span>
+    </div>
+}
+
+<div class="mb-3">
+    <h4 class="fw-bold m-0">Üretim Kırılımı Seçin</h4>
+    <p class="text-muted small mb-0">Paketleyeceğiniz renk, beden ve parti grubunu seçin. Sadece o gruba ait çuvallar listelenir.</p>
+</div>
+
+@if (Model.Distributions.Count == 0)
+{
+    <div class="card p-5 text-center text-muted">
+        <i class="bi bi-inbox fs-1 mb-2"></i>
+        <h6 class="fw-bold text-dark">Kırılım Bulunamadı</h6>
+        <p class="small mb-0">Bu sipariş için henüz renk/beden dağılımı tanımlanmamış.</p>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-column gap-3">
+        @foreach (var v in Model.Distributions)
+        {
+            var totalBags = v.Bags.Count;
+            var completedBags = 0;
+            var activeBags = 0;
+            var packedQty = 0;
+            var completedPlannedQty = 0;
+
+            foreach (var b in v.Bags)
+            {
+                if (b.Status == "Tamamlandı")
+                {
+                    completedBags++;
+                    completedPlannedQty += b.PlannedQty;
+                    if (b.ActualQty.HasValue)
+                    {
+                        packedQty += b.ActualQty.Value;
+                    }
+                }
+                else if (b.Status == "Üretimde")
+                {
+                    activeBags++;
+                }
+            }
+
+            var pct = 0;
+            if (v.PlannedQty > 0)
+            {
+                pct = Math.Min(100, (int)Math.Round((double)packedQty * 100 / v.PlannedQty));
+            }
+
+            var diff = packedQty - completedPlannedQty;
+
+            <a asp-controller="Packaging"
+               asp-action="Bags"
+               asp-route-orderNo="@Model.OrderNo"
+               asp-route-distributionId="@v.DistributionId"
+               class="variant-card">
+
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <span class="text-primary small fw-bold">Renk: @v.Color</span>
+                        <h5 class="fw-bold mb-0 mt-1">Beden: @v.Size</h5>
+                        <span class="text-muted small">Parti: PRT-@v.BatchNo.ToString("D2")</span>
+                    </div>
+
+                    @if (totalBags > 0 && completedBags == totalBags)
+                    {
+                        <span class="badge bg-success-light badge-custom">
+                            <i class="bi bi-check-circle-fill"></i> Bitti
+                        </span>
+                    }
+                    else if (completedBags > 0 || activeBags > 0)
+                    {
+                        <span class="badge bg-primary-light badge-custom">@totalBags Çuval</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning-light badge-custom text-warning">@totalBags Çuval</span>
+                    }
+                </div>
+
+                <div class="d-flex justify-content-between text-muted mt-2 mb-1" style="font-size: 13px;">
+                    <span>Paketlenen / Planlanan</span>
+                    <span class="fw-bold text-dark">
+                        @packedQty.ToString("N0") / @v.PlannedQty.ToString("N0") Adet
+                        <span class="text-muted fw-normal">(@completedBags/@totalBags Çuval)</span>
+                    </span>
+                </div>
+
+                <div class="progress" style="height: 6px;">
+                    <div class="progress-bar progress-bar-custom" style="width: @pct%;"></div>
+                </div>
+
+                @if (completedBags > 0 && diff < 0)
+                {
+                    <div class="mt-2 small text-under fw-semibold">
+                        <i class="bi bi-dash-circle me-1"></i>Şu ana kadar @Math.Abs(diff) adet eksik
+                    </div>
+                }
+                else if (completedBags > 0 && diff > 0)
+                {
+                    <div class="mt-2 small text-over fw-semibold">
+                        <i class="bi bi-plus-circle me-1"></i>Şu ana kadar @diff adet fazla
+                    </div>
+                }
+            </a>
+        }
+    </div>
+}

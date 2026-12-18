@@ -1,0 +1,566 @@
+@model KnitFlow_UI.Models.OrderDetailPageViewModel
+@{
+    Layout = "_AdminLayout";
+    var order = Model.Order;
+    var summary = Model.Summary;
+    var settings = Model.Settings;
+
+    ViewData["Title"] = $"ORD-{order.OrderNo} Sipariş Detayı";
+    ViewData["TopTitle"] = "Sipariş Detayları";
+
+    // Toplam komple süresi ve planlanan / paketlenen toplamları hesapla
+    int kompleMinutes = 0;
+    foreach (var comp in order.Components)
+    {
+        kompleMinutes += comp.Multiplier * comp.ComponentTime;
+    }
+
+    int totalPlannedQty = 0;
+    int totalPackedQty = 0;
+    foreach (var dist in order.Distributions)
+    {
+        totalPlannedQty += dist.PlannedQty;
+        foreach (var bag in dist.Bags)
+        {
+            if (bag.ActualQty.HasValue)
+            {
+                totalPackedQty += bag.ActualQty.Value;
+            }
+        }
+    }
+
+    decimal machineCount = settings.MachineCount > 0 ? settings.MachineCount : 8;
+    decimal parallelTargetHours = ((decimal)totalPlannedQty * kompleMinutes) / 60m / machineCount;
+
+    var statusBadgeClass = "bg-warning-light text-warning";
+    var statusIcon = "bi-clock-fill";
+    if (order.Status == "Üretimde")
+    {
+        statusBadgeClass = "bg-primary-light";
+        statusIcon = "bi-play-circle-fill";
+    }
+    else if (order.Status == "Tamamlandı")
+    {
+        statusBadgeClass = "bg-success-light";
+        statusIcon = "bi-check-circle-fill";
+    }
+
+    var kompleText = KnitFlow_UI.Models.ReportsPageViewModel.SureFormatla(kompleMinutes);
+    var parallelTargetText = KnitFlow_UI.Models.ReportsPageViewModel.IsYukuFormatla(parallelTargetHours, settings.DailyWorkHours);
+    var actualBagAvgText = summary.AvgActualBagMinutes > 0
+        ? KnitFlow_UI.Models.ReportsPageViewModel.SureFormatla(summary.AvgActualBagMinutes)
+        : "-";
+
+    var mlRemainingText = "Henüz yok";
+    var mlRemainingClass = "text-muted";
+    if (order.Status == "Tamamlandı")
+    {
+        mlRemainingText = "Tamamlandı";
+        mlRemainingClass = "text-success";
+    }
+    else if (summary.MlRemainingWorkHours > 0)
+    {
+        mlRemainingText = KnitFlow_UI.Models.ReportsPageViewModel.IsYukuFormatla(summary.MlRemainingWorkHours, settings.DailyWorkHours);
+        mlRemainingClass = "text-primary";
+    }
+
+    var efficiencyText = summary.EfficiencyPercent > 0
+        ? $"{summary.EfficiencyPercent.ToString("0.#")}%"
+        : "-";
+}
+
+<div class="mb-3">
+    <a asp-controller="Orders" asp-action="Index" class="btn btn-light border btn-sm text-muted">
+        <i class="bi bi-arrow-left me-1"></i> Sipariş Listesine Dön
+    </a>
+</div>
+
+<!-- Sipariş Üst Kartı -->
+<div class="card p-3 p-md-4 mb-3">
+    <div class="row align-items-center g-3">
+        <div class="col-12 col-md-7">
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="badge bg-primary-light badge-custom">ORD-@order.OrderNo</span>
+                <span class="badge @statusBadgeClass badge-custom d-md-none"><i class="bi @statusIcon"></i> @order.Status</span>
+            </div>
+            <h4 class="fw-bold text-dark m-0">@order.CustomerName</h4>
+            <p class="text-muted small mb-2 mt-1">
+                <span class="fw-semibold">Sipariş Adı:</span> @order.OrderName
+                <span class="ms-2 text-muted">&bull; Oluşturan: @order.CreatedByName (@order.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy"))</span>
+            </p>
+            <div class="d-flex align-items-center flex-wrap gap-1">
+                <span class="small text-muted fw-semibold me-1"><i class="bi bi-layers text-primary me-1"></i>1 Komple (@kompleText):</span>
+                @foreach (var c in order.Components)
+                {
+                    if (c.Multiplier > 1)
+                    {
+                        <span class="badge bg-primary-light text-primary border fw-semibold">
+                            @c.ComponentName (@(c.Multiplier)x &bull; @(c.Multiplier)&times;@c.ComponentTime=@(c.Multiplier * c.ComponentTime) dk)
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-light text-dark border fw-normal">
+                            @c.ComponentName (1x &bull; @c.ComponentTime dk)
+                        </span>
+                    }
+                }
+            </div>
+        </div>
+
+        <div class="col-12 col-md-5 text-md-end">
+            <div class="d-flex d-md-block flex-wrap justify-content-between align-items-center gap-2 pt-2 pt-md-0 border-top border-md-0">
+                <div>
+                    <div class="text-muted" style="font-size: 11px;">Termin Tarihi</div>
+                    <div class="fw-bold text-dark">@order.DeliveryDate.ToString("dd.MM.yyyy")</div>
+                </div>
+                <div class="d-none d-md-block my-2">
+                    <span class="badge @statusBadgeClass badge-custom"><i class="bi @statusIcon"></i> @order.Status</span>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 justify-content-md-end mt-md-2">
+                    <form method="post" asp-controller="Orders" asp-action="Delete"
+                          data-confirm="ORD-@order.OrderNo nolu siparişi ve tüm çuvallarını silmek istediğinize emin misiniz?" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@order.OrderNo" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold px-3">
+                            <i class="bi bi-trash me-1"></i> Siparişi Sil
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Üretim Verimlilik & ML Özeti -->
+<div class="card p-3 p-md-4 mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+        <h6 class="fw-bold m-0 text-primary"><i class="bi bi-lightning-charge-fill me-1"></i>Üretim Verimlilik &amp; ML Özeti</h6>
+        <span class="badge bg-primary badge-custom" style="font-size: 11px;"><i class="bi bi-shield-lock-fill me-1"></i>Yönetici</span>
+    </div>
+    <div class="row g-2 text-center">
+        <div class="col-4 col-md-2 flex-fill">
+            <div class="p-2 rounded-2" style="background: var(--surface-2);">
+                <div class="text-muted" style="font-size: 11px;">1 Komple Hedef</div>
+                <div class="fw-bold text-dark mt-1">@kompleText</div>
+            </div>
+        </div>
+        <div class="col-4 col-md-2 flex-fill">
+            <div class="p-2 rounded-2" style="background: var(--surface-2);">
+                <div class="text-muted" style="font-size: 11px;">@settings.MachineCount Mak. Hedef</div>
+                <div class="fw-bold text-dark mt-1">@parallelTargetText</div>
+            </div>
+        </div>
+        <div class="col-4 col-md-2 flex-fill">
+            <div class="p-2 rounded-2" style="background: var(--surface-2);">
+                <div class="text-muted" style="font-size: 11px;">Ort. Çuval (Fiili)</div>
+                <div class="fw-bold text-dark mt-1">@actualBagAvgText</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2 flex-fill">
+            <div class="p-2 rounded-2" style="background: var(--surface-2);">
+                <div class="text-muted" style="font-size: 11px;">ML Kalan İş Yükü</div>
+                <div class="fw-bold mt-1 @mlRemainingClass">@mlRemainingText</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2 flex-fill">
+            <div class="p-2 rounded-2" style="background: var(--surface-2);">
+                <div class="text-muted" style="font-size: 11px;">Hesaplanan Verim</div>
+                <div class="fw-bold mt-1 text-success">@efficiencyText</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Renk ve Beden Dağılımı Tablosu -->
+<div class="card p-3 p-md-4 mb-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h6 class="fw-bold m-0"><i class="bi bi-grid-3x3-gap me-2 text-primary"></i>Renk ve Beden Dağılımı</h6>
+        <span class="badge bg-light text-dark border fw-normal">
+            Plan: <strong>@totalPlannedQty.ToString("N0")</strong> &bull; Paket: <strong class="text-success">@totalPackedQty.ToString("N0")</strong>
+        </span>
+    </div>
+
+    <div class="table-custom-wrapper">
+        <div class="table-scroll-compact">
+            <table class="table table-custom order-variations-table align-middle m-0">
+                <thead>
+                    <tr>
+                        <th>Renk / Beden</th>
+                        <th class="d-none d-md-table-cell">Parti No</th>
+                        <th class="d-none d-md-table-cell">Beden</th>
+                        <th class="text-end">Plan</th>
+                        <th class="text-end">Paket</th>
+                        <th class="text-end d-none d-md-table-cell">Kalan</th>
+                        <th class="text-end d-none d-md-table-cell">Fark</th>
+                        <th style="width: 24%; min-width: 95px;">İlerleme</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var v in order.Distributions)
+                    {
+                        var partyText = $"PRT-{v.BatchNo:D2}";
+                        int vPacked = 0;
+                        int vCompletedDiff = 0;
+                        int vCompletedCount = 0;
+
+                        foreach (var bag in v.Bags)
+                        {
+                            if (bag.ActualQty.HasValue)
+                            {
+                                vPacked += bag.ActualQty.Value;
+                            }
+                            if (bag.Status == "Tamamlandı" && bag.ActualQty.HasValue)
+                            {
+                                vCompletedDiff += (bag.ActualQty.Value - bag.PlannedQty);
+                                vCompletedCount++;
+                            }
+                        }
+
+                        var vRemaining = Math.Max(0, v.PlannedQty - vPacked);
+                        var vPct = 0;
+                        if (v.PlannedQty > 0)
+                        {
+                            vPct = Math.Min(100, (int)Math.Round((double)vPacked * 100 / v.PlannedQty));
+                        }
+
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-1">
+                                    <span class="fw-bold text-dark">@v.Color</span>
+                                    <span class="badge bg-light text-dark border px-2 py-0 d-md-none">@v.Size</span>
+                                </div>
+                                <span class="text-muted d-md-none" style="font-size: 11px;">@partyText</span>
+                            </td>
+                            <td class="d-none d-md-table-cell"><span class="text-muted small">@partyText</span></td>
+                            <td class="d-none d-md-table-cell"><span class="badge bg-light text-dark border px-3">@v.Size</span></td>
+                            <td class="text-end fw-semibold">@v.PlannedQty.ToString("N0")</td>
+                            <td class="text-end">
+                                <span class="@(vPacked > 0 ? "text-success fw-bold" : "text-muted")">@vPacked.ToString("N0")</span>
+                                @if (vCompletedCount > 0 && vCompletedDiff < 0)
+                                {
+                                    <span class="qty-diff qty-diff-under ms-1 d-md-none">@vCompletedDiff</span>
+                                }
+                                else if (vCompletedCount > 0 && vCompletedDiff > 0)
+                                {
+                                    <span class="qty-diff qty-diff-over ms-1 d-md-none">+@vCompletedDiff</span>
+                                }
+                            </td>
+                            <td class="text-end @(vRemaining > 0 ? "text-danger" : "text-muted") d-none d-md-table-cell">@vRemaining.ToString("N0")</td>
+                            <td class="text-end d-none d-md-table-cell">
+                                @if (vCompletedCount == 0)
+                                {
+                                    <span class="text-muted">0</span>
+                                }
+                                else if (vCompletedDiff < 0)
+                                {
+                                    <span class="qty-diff qty-diff-under">@vCompletedDiff</span>
+                                }
+                                else if (vCompletedDiff > 0)
+                                {
+                                    <span class="qty-diff qty-diff-over">+@vCompletedDiff</span>
+                                }
+                                else
+                                {
+                                    <span class="qty-diff qty-diff-equal">0</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="progress flex-grow-1" style="height: 5px;">
+                                        <div class="progress-bar progress-bar-custom" style="width: @vPct%;"></div>
+                                    </div>
+                                    <span class="small fw-bold" style="font-size: 12px;">%@vPct</span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Siparişe Ait Paket (Çuval) Listesi -->
+<div class="card p-3 p-md-4">
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+        <h6 class="fw-bold m-0"><i class="bi bi-box-seam me-2 text-primary"></i>Siparişe Ait Paket (Çuval) Listesi</h6>
+        <span class="text-muted small" style="font-size: 12px;">Kaydırarak filtreleyin &rarr;</span>
+    </div>
+
+    <div class="filter-pills-scroll mb-3">
+        <button type="button" class="btn btn-sm filter-pill active" data-filter-group="detailBags" data-filter-value="*">Tümü</button>
+        @foreach (var v in order.Distributions)
+        {
+            var partyText = $"PRT-{v.BatchNo:D2}";
+            var filterKey = $"{v.Color}|{v.Size}|{partyText}";
+            <button type="button" class="btn btn-sm filter-pill" data-filter-group="detailBags" data-filter-value="@filterKey">
+                @v.Color &bull; @v.Size (@partyText)
+            </button>
+        }
+    </div>
+
+    <div class="table-custom-wrapper">
+        <div class="table-scroll-compact">
+            <table class="table table-custom order-bags-table align-middle m-0">
+                <thead>
+                    <tr>
+                        <th>Paket</th>
+                        <th class="d-none d-md-table-cell">Renk</th>
+                        <th class="d-none d-md-table-cell">Parti</th>
+                        <th class="d-none d-md-table-cell">Beden</th>
+                        <th class="text-end">Plan</th>
+                        <th class="text-end">Bileşen / Adet</th>
+                        <th class="d-none d-md-table-cell">Durum</th>
+                        <th class="text-end">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var dist in order.Distributions)
+                    {
+                        var partyText = $"PRT-{dist.BatchNo:D2}";
+                        var filterKey = $"{dist.Color}|{dist.Size}|{partyText}";
+
+                        @foreach (var bag in dist.Bags)
+                        {
+                            var bagLabel = $"BAG-{order.OrderNo}-{bag.BagNo:D2}";
+                            int totalComps = bag.BagComponents.Count;
+                            int doneComps = 0;
+                            var compParts = new List<string>();
+
+                            foreach (var bc in bag.BagComponents)
+                            {
+                                if (bc.Status == "Tamamlandı")
+                                {
+                                    doneComps++;
+                                    var qtyShown = bc.ActualQty.HasValue ? bc.ActualQty.Value : bc.PlannedQty;
+                                    compParts.Add($"{bc.ComponentName}: {qtyShown} ✓");
+                                }
+                                else if (bc.Status == "Üretimde")
+                                {
+                                    compParts.Add($"{bc.ComponentName}: {bc.PlannedQty} İşleniyor");
+                                }
+                                else
+                                {
+                                    compParts.Add($"{bc.ComponentName}: {bc.PlannedQty} Bekliyor");
+                                }
+                            }
+
+                            var compSummary = $"{doneComps}/{totalComps} Parça (" + string.Join(", ", compParts) + ")";
+
+                            int actualInputQty = bag.ActualQty.HasValue ? bag.ActualQty.Value : bag.PlannedQty;
+                            string actualDisplay = bag.ActualQty.HasValue ? bag.ActualQty.Value.ToString() : "0";
+
+                            string diffText = "Bekliyor";
+                            if (bag.ActualQty.HasValue)
+                            {
+                                int d = bag.ActualQty.Value - bag.PlannedQty;
+                                if (d == 0) { diffText = "Tam adet"; }
+                                else if (d > 0) { diffText = $"+{d} adet fazla"; }
+                                else { diffText = $"{d} adet eksik"; }
+                            }
+
+                            string noteDisplay = string.IsNullOrWhiteSpace(bag.DeviationNote) ? "-" : bag.DeviationNote;
+
+                            <tr data-filter-item="detailBags" data-filter-key="@filterKey">
+                                <td>
+                                    <span class="fw-bold text-dark d-none d-md-inline">@bagLabel</span>
+                                    <div class="d-md-none">
+                                        <span class="fw-bold text-dark">#@bag.BagNo.ToString("D2")</span>
+                                        <span class="text-muted ms-1" style="font-size: 11.5px;">@dist.Color &bull; @dist.Size</span>
+                                    </div>
+                                </td>
+                                <td class="d-none d-md-table-cell">@dist.Color</td>
+                                <td class="d-none d-md-table-cell">@partyText</td>
+                                <td class="d-none d-md-table-cell"><span class="badge bg-light text-dark border px-2">@dist.Size</span></td>
+                                <td class="text-end text-muted">@bag.PlannedQty</td>
+                                <td class="text-end">
+                                    @if (bag.Status == "Tamamlandı" && bag.ActualQty.HasValue)
+                                    {
+                                        int bDiff = bag.ActualQty.Value - bag.PlannedQty;
+                                        if (bDiff < 0)
+                                        {
+                                            <span class="fw-bold text-under">@bag.ActualQty.Value Komple (@bDiff)</span>
+                                        }
+                                        else if (bDiff > 0)
+                                        {
+                                            <span class="fw-bold text-over">@bag.ActualQty.Value Komple (+@bDiff)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="fw-semibold text-success">@bag.ActualQty.Value Komple</span>
+                                        }
+                                        <span class="badge bg-success-light text-success ms-1" style="font-size: 10.5px;">@doneComps/@totalComps Parça</span>
+                                    }
+                                    else if (bag.Status == "Üretimde")
+                                    {
+                                        <span class="fw-semibold text-primary">@doneComps/@totalComps Parça</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">@doneComps/@totalComps Parça</span>
+                                    }
+                                </td>
+                                <td class="d-none d-md-table-cell">
+                                    @if (bag.Status == "Tamamlandı")
+                                    {
+                                        <span class="badge bg-success-light badge-custom"><i class="bi bi-check-circle-fill"></i> Tamamlandı</span>
+                                    }
+                                    else if (bag.Status == "Üretimde")
+                                    {
+                                        <span class="badge bg-primary-light badge-custom"><i class="bi bi-play-circle-fill"></i> Üretimde (@doneComps/@totalComps)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning-light badge-custom text-warning"><i class="bi bi-clock-fill"></i> Bekliyor</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <button type="button"
+                                            class="btn btn-outline-primary btn-sm fw-semibold px-2 px-md-3 py-1"
+                                            data-sheet-open="modalBagManage"
+                                            data-bag-id="@bag.BagId"
+                                            data-bag-label="@bagLabel"
+                                            data-color="@dist.Color"
+                                            data-size="@dist.Size"
+                                            data-party="@partyText"
+                                            data-planned-qty="@bag.PlannedQty"
+                                            data-actual-qty="@actualInputQty"
+                                            data-actual-display="@actualDisplay"
+                                            data-diff-text="@diffText"
+                                            data-status="@bag.Status"
+                                            data-comp-summary="@compSummary"
+                                            data-note="@(bag.DeviationNote ?? "")"
+                                            data-note-display="@noteDisplay">
+                                        <i class="bi bi-sliders"></i> <span class="d-none d-md-inline ms-1">Detay &amp;</span> Yönet
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ALT PANEL: Yönetici Çuval Detay & Durum Değiştirme -->
+<div class="bottom-sheet" id="modalBagManage">
+    <div class="bottom-sheet-drag-handle"></div>
+    <div class="bottom-sheet-header mb-3">
+        <div>
+            <span class="text-muted small d-block">Çuval Künyesi</span>
+            <h5 class="m-0 fw-bold text-dark d-flex align-items-center gap-2">
+                <span data-fill="bagLabel"></span>
+            </h5>
+        </div>
+        <button type="button" class="btn-close" data-sheet-close aria-label="Kapat"></button>
+    </div>
+
+    <!-- Çuval Özeti -->
+    <div class="p-3 rounded-3 mb-3" style="background-color: var(--surface-2); border: 1px solid var(--line);">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2 pb-2 border-bottom">
+            <div>
+                <span class="small text-muted d-block" style="font-size: 11px;">Kırılım</span>
+                <strong class="text-dark"><span data-fill="color"></span> / <span data-fill="size"></span></strong>
+                <span class="text-muted small ms-1">(Parti: <span data-fill="party"></span>)</span>
+            </div>
+            <div class="text-end flex-shrink-0">
+                <span class="badge bg-primary-light badge-custom" data-fill="status"></span>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
+            <div>
+                <span class="small text-muted d-block" style="font-size: 11px;">Planlanan / Paketlenen Komple</span>
+                <div class="small text-dark mt-0">
+                    <span data-fill="plannedQty"></span> plan &rarr; <strong class="fs-6" data-fill="actualDisplay"></strong> komple
+                </div>
+            </div>
+            <div class="text-end flex-shrink-0">
+                <span class="badge bg-light text-dark border" data-fill="diffText"></span>
+            </div>
+        </div>
+
+        <div class="mb-2 pb-2 border-bottom">
+            <span class="small text-muted d-block" style="font-size: 11px;"><i class="bi bi-layers text-primary me-1"></i>Bileşen (Parça) Durumu</span>
+            <div class="small fw-semibold text-dark mt-1" data-fill="compSummary"></div>
+        </div>
+
+        <div class="small text-muted fst-italic">
+            <i class="bi bi-chat-left-text me-1"></i> <span data-fill="noteDisplay"></span>
+        </div>
+    </div>
+
+    <!-- Yönetici Güncelleme Formu -->
+    <div class="card p-3 mb-3" style="border: 1px solid var(--line) !important;">
+        <div class="d-flex align-items-center gap-2 mb-2">
+            <i class="bi bi-shield-lock-fill text-primary"></i>
+            <div>
+                <h6 class="fw-bold m-0 text-dark">Durum ve Adet Güncelle</h6>
+                <span class="text-muted small" style="font-size: 12px;">Yönetici yetkisiyle doğrudan müdahale</span>
+            </div>
+        </div>
+
+        <form method="post" asp-controller="Orders" asp-action="UpdateBagStatus">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="orderNo" value="@order.OrderNo" />
+            <input type="hidden" name="bagId" data-fill="bagId" />
+
+            <div class="mb-3">
+                <label class="form-label small fw-semibold mb-2 d-block">Durumu Seçin</label>
+                <div class="status-segmented-control">
+                    <label class="status-option">
+                        <input type="radio" name="newStatus" value="Bekliyor" class="d-none status-radio" />
+                        <span class="status-pill">Bekliyor</span>
+                    </label>
+                    <label class="status-option">
+                        <input type="radio" name="newStatus" value="Üretimde" class="d-none status-radio" />
+                        <span class="status-pill">Üretimde</span>
+                    </label>
+                    <label class="status-option">
+                        <input type="radio" name="newStatus" value="Tamamlandı" class="d-none status-radio" />
+                        <span class="status-pill">Tamamlandı</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-semibold mb-1 d-block">Paketlenen Fiili Adet</label>
+                <div class="input-group">
+                    <button type="button" class="btn btn-outline-secondary px-3" data-bag-step="-1">-</button>
+                    <input type="number" class="form-control text-center fw-bold fs-6" id="bagActualQtyInput" name="actualQty" data-fill="actualQty" min="0" />
+                    <button type="button" class="btn btn-outline-secondary px-3" data-bag-step="1">+</button>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-semibold mb-1 d-block">Sapma / Yönetici Notu (İsteğe Bağlı)</label>
+                <input type="text" class="form-control form-control-sm" name="deviationNote" data-fill="note" placeholder="Eksik / fazla nedeni veya açıklama..." />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-3 fw-semibold">
+                <i class="bi bi-check2-circle me-1"></i> Durumu &amp; Adedi Güncelle
+            </button>
+        </form>
+    </div>
+
+    <button type="button" class="btn btn-outline-secondary py-2 w-100" data-sheet-close>Kapat</button>
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const qtyInput = document.getElementById("bagActualQtyInput");
+        document.querySelectorAll("[data-bag-step]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                if (!qtyInput) return;
+                const delta = parseInt(btn.dataset.bagStep, 10) || 0;
+                const current = parseInt(qtyInput.value, 10) || 0;
+                qtyInput.value = Math.max(0, current + delta);
+            });
+        });
+    });
+</script>
+}

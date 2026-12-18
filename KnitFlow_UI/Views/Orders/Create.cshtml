@@ -1,0 +1,578 @@
+@model KnitFlow_UI.Models.CreateOrderViewModel
+@using System.Globalization
+@using System.Text.Json
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Yeni Sipariş";
+    ViewData["TopTitle"] = "Sipariş Yönetimi";
+
+    var settings = ViewBag.Settings as KnitFlow_UI.Models.WorkshopSettingsViewModel
+        ?? new KnitFlow_UI.Models.WorkshopSettingsViewModel();
+
+    var jsonOptions = new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+    var existingCompsJson = JsonSerializer.Serialize(Model.Components ?? new List<KnitFlow_UI.Models.CreateOrderComponentViewModel>(), jsonOptions);
+    var deliveryIso = Model.DeliveryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}
+
+<div class="mb-3">
+    <a asp-controller="Orders" asp-action="Index" class="btn btn-outline-secondary btn-sm fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i> Sipariş Listesine Dön
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-12 col-xl-10 mx-auto">
+        <div class="mb-4">
+            <h4 class="fw-bold text-dark m-0">Yeni Sipariş Girişi</h4>
+            <p class="text-muted small">Sisteme yeni üretim emri ve renk-beden kırılımları tanımlayın.</p>
+        </div>
+
+        @if (ViewBag.FormError != null)
+        {
+            <div class="alert alert-danger small mb-4" role="alert">
+                <i class="bi bi-exclamation-circle-fill me-1"></i> @ViewBag.FormError
+            </div>
+        }
+
+        <!-- Bilgilendirme Kutusu -->
+        <div class="card p-3 mb-4" style="box-shadow: var(--neu-pressed-sm) !important;">
+            <div class="d-flex align-items-start gap-3">
+                <div class="bg-primary-light p-2 rounded-3 text-primary fs-5 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
+                    <i class="bi bi-info-circle-fill"></i>
+                </div>
+                <div class="small">
+                    <strong class="d-block text-dark mb-1">Planlanan Adet ve Çuval Kapasitesi Hakkında</strong>
+                    Burada girilen miktar tahmini hedeftir. Üretim esnasında <strong>iplik eksik kalırsa</strong> veya müşteri onayıyla <strong>fazla üretilirse</strong>, operatör paketlemeyi kapatırken <u>gerçekleşen adedi</u> kendi ekranında girer.
+                </div>
+            </div>
+        </div>
+
+        <form method="post" asp-controller="Orders" asp-action="Create" id="createOrderForm">
+            @Html.AntiForgeryToken()
+
+            <!-- 1. Sipariş Genel Bilgileri -->
+            <div class="card p-4 mb-4">
+                <h5 class="fw-bold mb-4 border-bottom pb-2 text-primary">
+                    <i class="bi bi-info-circle me-2"></i>Sipariş Genel Bilgileri
+                </h5>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <label class="form-label d-flex justify-content-between">
+                            <span>Sipariş No / İş Emri</span>
+                            <span class="text-muted small">Otomatik</span>
+                        </label>
+                        <div class="form-control bg-light d-flex justify-content-between align-items-center gap-2" style="cursor: default;">
+                            <strong class="text-dark">ORD-Otomatik</strong>
+                            <span class="text-muted text-truncate" style="font-size: 11.5px;">Kaydedilince atanır</span>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <label for="CustomerName" class="form-label">Müşteri Adı</label>
+                        <input type="text" class="form-control" id="CustomerName" name="CustomerName" value="@Model.CustomerName" placeholder="Örn: Modaslan Tekstil" required />
+                    </div>
+
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <label for="OrderName" class="form-label">Sipariş Adı / Açıklaması</label>
+                        <input type="text" class="form-control" id="OrderName" name="OrderName" value="@Model.OrderName" placeholder="Örn: V Yaka Triko Kazak" required />
+                    </div>
+
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <label for="DeliveryDate" class="form-label">Termin Tarihi (Teslim)</label>
+                        <input type="date" class="form-control" id="DeliveryDate" name="DeliveryDate" value="@deliveryIso" required />
+                    </div>
+
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <label class="form-label d-flex justify-content-between">
+                            <span>1 Komple Hedef Süre (Otomatik)</span>
+                            <span class="text-primary small fw-semibold"><i class="bi bi-calculator me-1"></i>Parça Toplamı</span>
+                        </label>
+                        <div class="form-control bg-light d-flex justify-content-between align-items-center" style="cursor: default;">
+                            <strong class="text-primary" id="lblAutoKompleMinutes">55 dk / komple</strong>
+                            <span class="text-muted small" id="lblAutoKompleParts">5 parça toplamı</span>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <label for="BagCapacity" class="form-label">Çuval Kapasitesi (Komple / Çuval)</label>
+                        <input type="number" class="form-control" id="BagCapacity" name="BagCapacity" min="1" value="@Model.BagCapacity" placeholder="Örn: 50" required />
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 1 Komple Ürün Bileşenleri -->
+            <div class="card p-4 mb-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 border-bottom pb-2">
+                    <div>
+                        <h5 class="fw-bold m-0 text-primary">
+                            <i class="bi bi-layers me-2"></i>1 Komple Ürün Bileşenleri ve Parça Süreleri
+                        </h5>
+                        <p class="text-muted small mb-0 mt-1">
+                            Bileşenlerin çarpanı varsayılan olarak <strong>1x</strong> gelir; yalnızca çift parçaları (örn. <strong>Kol &rarr; 2x</strong>) tek dokunuşla 2x yapın ve her parçanın süresini girin.
+                        </p>
+                    </div>
+                    <span class="badge bg-primary-light badge-custom fs-6" id="badgeComponentCount">
+                        1 Komple = 55 dk
+                    </span>
+                </div>
+
+                <!-- Hızlı Model Şablonları -->
+                <div class="mb-3">
+                    <label class="form-label small text-muted fw-semibold mb-1">Hızlı Model Şablonu Seçin:</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-sm filter-pill active" data-comp-preset="kazak">
+                            <i class="bi bi-check2-circle me-1"></i>Kazak (Ön, Arka, Kol 2x, Yaka)
+                        </button>
+                        <button type="button" class="btn btn-sm filter-pill" data-comp-preset="hirka">
+                            Hırka (Sağ Ön, Sol Ön, Arka, Kol 2x, Yaka)
+                        </button>
+                        <button type="button" class="btn btn-sm filter-pill" data-comp-preset="yelek">
+                            Süveter / Yelek (Ön, Arka, Yaka)
+                        </button>
+                        <button type="button" class="btn btn-sm filter-pill" data-comp-preset="etek">
+                            Etek / Pantolon (Ön, Arka, Kemer)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3" id="componentsChipContainer"></div>
+
+                <!-- Özel Bileşen Ekleme -->
+                <div class="row g-2 align-items-center pt-2 border-top">
+                    <div class="col-12 col-sm-6 col-md-6">
+                        <input type="text" class="form-control form-control-sm" id="customComponentInput" placeholder="Yeni parça adı (Örn: Cep, Kapüşon, Kemer)..." />
+                    </div>
+                    <div class="col-6 col-sm-3 col-md-3">
+                        <div class="input-group input-group-sm">
+                            <input type="number" min="1" class="form-control" id="customComponentMin" placeholder="Süre" value="8" />
+                            <span class="input-group-text bg-light text-muted">dk / parça</span>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-3 col-md-3">
+                        <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-bold py-1" id="btnAddComponent">
+                            <i class="bi bi-plus-lg me-1"></i> Parça Ekle (1x)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Renk ve Beden Dağılımı -->
+            <div class="card p-4 mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                    <h5 class="fw-bold m-0 text-primary">
+                        <i class="bi bi-grid-3x3-gap me-2"></i>Renk ve Beden Dağılımı (Planlanan)
+                    </h5>
+                    <button type="button" class="btn btn-outline-primary btn-sm fw-bold" id="btnAddRow">
+                        <i class="bi bi-plus-lg me-1"></i> Satır Ekle
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0" id="variationsTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 28%">Renk</th>
+                                <th style="width: 22%">Parti No</th>
+                                <th style="width: 22%">Beden</th>
+                                <th style="width: 20%">Planlanan Komple (Adet)</th>
+                                <th style="width: 8%" class="text-center">Sil</th>
+                            </tr>
+                        </thead>
+                        <tbody id="variationsTbody">
+                            @if (Model.Distributions != null && Model.Distributions.Count > 0)
+                            {
+                                @for (int i = 0; i < Model.Distributions.Count; i++)
+                                {
+                                    var dist = Model.Distributions[i];
+                                    <tr>
+                                        <td data-label="Renk">
+                                            <input type="text" class="form-control form-control-sm var-color" name="Distributions[@i].Color" value="@dist.Color" placeholder="Örn: Siyah" required />
+                                        </td>
+                                        <td data-label="Parti No">
+                                            <div class="input-group input-group-sm batch-input-group">
+                                                <span class="input-group-text">PRT-</span>
+                                                <input type="number" min="1" step="1" class="form-control var-batch" name="Distributions[@i].BatchNo" value="@dist.BatchNo" required />
+                                            </div>
+                                        </td>
+                                        <td data-label="Beden">
+                                            <input type="text" list="sizes" class="form-control form-control-sm var-size" name="Distributions[@i].Size" value="@dist.Size" placeholder="Örn: M veya 38" required />
+                                        </td>
+                                        <td data-label="Planlanan Komple (Adet)">
+                                            <input type="number" min="1" class="form-control form-control-sm var-qty" name="Distributions[@i].PlannedQty" value="@dist.PlannedQty" placeholder="Örn: 100" required />
+                                        </td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-outline-danger btn-sm btn-remove-row w-100 w-md-auto">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td data-label="Renk">
+                                        <input type="text" class="form-control form-control-sm var-color" name="Distributions[0].Color" placeholder="Örn: Siyah" required />
+                                    </td>
+                                    <td data-label="Parti No">
+                                        <div class="input-group input-group-sm batch-input-group">
+                                            <span class="input-group-text">PRT-</span>
+                                            <input type="number" min="1" step="1" class="form-control var-batch" name="Distributions[0].BatchNo" value="1" placeholder="1" required />
+                                        </div>
+                                    </td>
+                                    <td data-label="Beden">
+                                        <input type="text" list="sizes" class="form-control form-control-sm var-size" name="Distributions[0].Size" placeholder="Örn: M veya 38" required />
+                                    </td>
+                                    <td data-label="Planlanan Komple (Adet)">
+                                        <input type="number" min="1" class="form-control form-control-sm var-qty" name="Distributions[0].PlannedQty" placeholder="Örn: 100" required />
+                                    </td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-outline-danger btn-sm btn-remove-row w-100 w-md-auto">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Canlı Özet Paneli -->
+                <div class="p-3 rounded-3 mt-3" style="background-color: var(--neu-base); box-shadow: var(--neu-pressed-sm);">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-2 mb-2 border-bottom">
+                        <div class="small d-flex flex-wrap gap-3">
+                            <span class="text-muted">Toplam Planlanan: <strong id="lblTotalQty" class="text-dark">0</strong> Komple</span>
+                            <span class="text-muted">Oluşacak Çuval: <strong id="lblTotalBags" class="text-dark">0</strong> Çuval</span>
+                            <span class="text-muted">1 Komple Süresi: <strong id="lblUnitKompleMin" class="text-dark">55 dk</strong></span>
+                        </div>
+                        <div class="small">
+                            <span class="text-muted">@settings.MachineCount Makine Tahmini Süre: <strong id="lblTargetHours" class="text-primary">0 dk</strong></span>
+                        </div>
+                    </div>
+                    <div class="small text-muted d-flex align-items-center flex-wrap gap-2" id="lblComponentBreakdown"></div>
+                </div>
+
+                <datalist id="sizes">
+                    <option value="XXS"></option>
+                    <option value="XS"></option>
+                    <option value="S"></option>
+                    <option value="M"></option>
+                    <option value="L"></option>
+                    <option value="XL"></option>
+                    <option value="XXL"></option>
+                    <option value="3XL"></option>
+                    <option value="Standart"></option>
+                </datalist>
+            </div>
+
+            <!-- Form Eylemleri -->
+            <div class="d-flex flex-column-reverse flex-sm-row gap-2 justify-content-end">
+                <a asp-controller="Orders" asp-action="Index" class="btn btn-outline-secondary py-3 px-4 fw-semibold">İptal</a>
+                <button type="submit" class="btn btn-primary py-3 px-5 fw-bold" id="btnSubmitOrder">
+                    <i class="bi bi-check-lg me-1"></i> Siparişi Kaydet ve Başlat
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const MACHINE_COUNT = @settings.MachineCount;
+    const DAILY_HOURS = @settings.DailyWorkHours.ToString("0.#", CultureInfo.InvariantCulture);
+
+    const PRESET_TEMPLATES = {
+        kazak: [
+            { name: "Ön", multiplier: 1, minutes: 15 },
+            { name: "Arka", multiplier: 1, minutes: 15 },
+            { name: "Kol", multiplier: 2, minutes: 10 },
+            { name: "Yaka", multiplier: 1, minutes: 5 }
+        ],
+        hirka: [
+            { name: "Sağ Ön", multiplier: 1, minutes: 9 },
+            { name: "Sol Ön", multiplier: 1, minutes: 9 },
+            { name: "Arka", multiplier: 1, minutes: 15 },
+            { name: "Kol", multiplier: 2, minutes: 10 },
+            { name: "Yaka", multiplier: 1, minutes: 6 }
+        ],
+        yelek: [
+            { name: "Ön", multiplier: 1, minutes: 16 },
+            { name: "Arka", multiplier: 1, minutes: 15 },
+            { name: "Yaka", multiplier: 1, minutes: 5 }
+        ],
+        etek: [
+            { name: "Ön", multiplier: 1, minutes: 20 },
+            { name: "Arka", multiplier: 1, minutes: 20 },
+            { name: "Kemer", multiplier: 1, minutes: 8 }
+        ]
+    };
+
+    const SERVER_COMPONENTS = @Html.Raw(existingCompsJson);
+    let orderComponents = [];
+    if (SERVER_COMPONENTS && SERVER_COMPONENTS.length > 0) {
+        orderComponents = SERVER_COMPONENTS.map(c => ({
+            name: c.componentName,
+            multiplier: c.multiplier || 1,
+            minutes: c.componentTime || 10
+        }));
+    } else {
+        orderComponents = JSON.parse(JSON.stringify(PRESET_TEMPLATES.kazak));
+    }
+
+    function formatDakika(dk) {
+        if (!dk || dk <= 0) return "0 dk";
+        const toplam = Math.round(dk);
+        const saat = Math.floor(toplam / 60);
+        const kalan = toplam % 60;
+        if (saat === 0) return `${kalan} dk`;
+        if (kalan === 0) return `${saat} sa`;
+        return `${saat} sa ${kalan} dk`;
+    }
+
+    function formatIsYuku(toplamSaat) {
+        if (!toplamSaat || toplamSaat <= 0) return "0 dk";
+        if (toplamSaat < 1) return formatDakika(toplamSaat * 60);
+        const gunSaat = DAILY_HOURS > 0 ? DAILY_HOURS : 23;
+        let gun = Math.floor(toplamSaat / gunSaat);
+        let kalanSaat = Math.round(toplamSaat - (gun * gunSaat));
+        if (kalanSaat >= Math.round(gunSaat)) {
+            gun++;
+            kalanSaat = 0;
+        }
+        if (gun === 0) {
+            const toplamDk = Math.round(toplamSaat * 60);
+            return formatDakika(toplamDk);
+        }
+        if (kalanSaat === 0) return `${gun} gün`;
+        return `${gun} gün ${kalanSaat} sa`;
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        renderComponents();
+
+        document.querySelectorAll("[data-comp-preset]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll("[data-comp-preset]").forEach(b => b.classList.toggle("active", b === btn));
+                const key = btn.dataset.compPreset;
+                if (PRESET_TEMPLATES[key]) {
+                    orderComponents = JSON.parse(JSON.stringify(PRESET_TEMPLATES[key]));
+                    renderComponents();
+                }
+            });
+        });
+
+        const compInput = document.getElementById("customComponentInput");
+        const compMinInput = document.getElementById("customComponentMin");
+        const btnAddComp = document.getElementById("btnAddComponent");
+
+        function addCustomComponent() {
+            const val = compInput.value.trim();
+            const min = Math.max(1, parseInt(compMinInput.value, 10) || 8);
+            if (!val) return;
+            if (!orderComponents.some(c => c.name.toLocaleLowerCase("tr-TR") === val.toLocaleLowerCase("tr-TR"))) {
+                orderComponents.push({ name: val, multiplier: 1, minutes: min });
+                document.querySelectorAll("[data-comp-preset]").forEach(b => b.classList.remove("active"));
+                renderComponents();
+            }
+            compInput.value = "";
+            compInput.focus();
+        }
+
+        btnAddComp.addEventListener("click", addCustomComponent);
+        compInput.addEventListener("keydown", e => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                addCustomComponent();
+            }
+        });
+
+        const tbody = document.getElementById("variationsTbody");
+        const btnAdd = document.getElementById("btnAddRow");
+
+        btnAdd.addEventListener("click", () => {
+            const idx = tbody.children.length;
+            const nextBatch = idx + 1;
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td data-label="Renk"><input type="text" class="form-control form-control-sm var-color" name="Distributions[${idx}].Color" placeholder="Örn: Lacivert" required /></td>
+                <td data-label="Parti No">
+                    <div class="input-group input-group-sm batch-input-group">
+                        <span class="input-group-text">PRT-</span>
+                        <input type="number" min="1" step="1" class="form-control var-batch" name="Distributions[${idx}].BatchNo" value="${nextBatch}" placeholder="${nextBatch}" required />
+                    </div>
+                </td>
+                <td data-label="Beden"><input type="text" list="sizes" class="form-control form-control-sm var-size" name="Distributions[${idx}].Size" placeholder="Örn: L veya 40" required /></td>
+                <td data-label="Planlanan Komple (Adet)"><input type="number" min="1" class="form-control form-control-sm var-qty" name="Distributions[${idx}].PlannedQty" placeholder="Örn: 100" required /></td>
+                <td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm btn-remove-row w-100 w-md-auto"><i class="bi bi-trash"></i></button></td>
+            `;
+            tbody.appendChild(tr);
+            reindexRows();
+        });
+
+        tbody.addEventListener("click", e => {
+            const btn = e.target.closest(".btn-remove-row");
+            if (!btn) return;
+            if (tbody.children.length > 1) {
+                btn.closest("tr").remove();
+                reindexRows();
+            } else {
+                alert("En az bir renk-beden satırı olmalıdır.");
+            }
+        });
+
+        const orderForm = document.getElementById("createOrderForm");
+        orderForm.addEventListener("input", calculateSummary);
+        orderForm.addEventListener("submit", () => {
+            const btn = document.getElementById("btnSubmitOrder");
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>Kaydediliyor ve çuvallar oluşturuluyor...`;
+            }
+        });
+    });
+
+    function renderComponents() {
+        const container = document.getElementById("componentsChipContainer");
+        container.innerHTML = "";
+
+        orderComponents.forEach((comp, idx) => {
+            const col = document.createElement("div");
+            col.className = "col-12 col-md-6";
+            const isDouble = comp.multiplier > 1;
+
+            col.innerHTML = `
+                <div class="p-2 px-3 rounded-3 bg-white border d-flex align-items-center justify-content-between gap-2 shadow-sm">
+                    <input type="hidden" name="Components[${idx}].ComponentName" value="${comp.name}" />
+                    <input type="hidden" name="Components[${idx}].Multiplier" value="${comp.multiplier}" />
+
+                    <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width: 0;">
+                        <span class="badge bg-primary-light text-primary rounded-circle p-1 d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:22px;height:22px;font-size:11px;">${idx + 1}</span>
+                        <span class="fw-bold text-dark small text-truncate">${comp.name}</span>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                        <button type="button"
+                                class="btn btn-sm py-0 px-2 fw-bold ${isDouble ? "btn-primary" : "btn-light border text-muted"}"
+                                style="font-size: 11.5px; height: 28px;"
+                                title="1 Komple için gereken parça çarpanı (Varsayılan 1x)"
+                                data-toggle-mult="${idx}">
+                            ${comp.multiplier}x ${isDouble ? "(Çift)" : ""}
+                        </button>
+
+                        <div class="input-group input-group-sm" style="width: 80px;">
+                            <input type="number" min="1" step="1" class="form-control text-center fw-bold px-1"
+                                   style="height: 28px; min-height: 28px; padding: 2px 4px;"
+                                   name="Components[${idx}].ComponentTime"
+                                   value="${comp.minutes}"
+                                   data-min-idx="${idx}" />
+                            <span class="input-group-text bg-light text-muted px-2" style="font-size: 11px; height: 28px; min-height: 28px; padding: 2px 6px;">dk</span>
+                        </div>
+
+                        <button type="button"
+                                class="btn btn-sm btn-light border text-muted d-inline-flex align-items-center justify-content-center p-0 flex-shrink-0"
+                                style="width: 28px; height: 28px; min-width: 28px; border-radius: 6px !important;"
+                                aria-label="Sil"
+                                title="Parçayı Sil"
+                                data-remove-comp="${idx}">
+                            <i class="bi bi-x-lg" style="font-size: 11px;"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+            container.appendChild(col);
+        });
+
+        container.querySelectorAll("[data-toggle-mult]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const i = parseInt(btn.dataset.toggleMult, 10);
+                orderComponents[i].multiplier = orderComponents[i].multiplier === 1 ? 2 : 1;
+                renderComponents();
+            });
+        });
+
+        container.querySelectorAll("[data-min-idx]").forEach(inp => {
+            inp.addEventListener("input", () => {
+                const i = parseInt(inp.dataset.minIdx, 10);
+                orderComponents[i].minutes = Math.max(1, parseInt(inp.value, 10) || 1);
+                calculateSummary();
+            });
+        });
+
+        container.querySelectorAll("[data-remove-comp]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                if (orderComponents.length <= 1) {
+                    alert("1 komple üründe en az 1 bileşen bulunmalıdır.");
+                    return;
+                }
+                const rmIdx = parseInt(btn.dataset.removeComp, 10);
+                orderComponents.splice(rmIdx, 1);
+                document.querySelectorAll("[data-comp-preset]").forEach(b => b.classList.remove("active"));
+                renderComponents();
+            });
+        });
+
+        calculateSummary();
+    }
+
+    function reindexRows() {
+        const rows = document.querySelectorAll("#variationsTbody tr");
+        rows.forEach((tr, i) => {
+            tr.querySelector(".var-color").name = `Distributions[${i}].Color`;
+            tr.querySelector(".var-batch").name = `Distributions[${i}].BatchNo`;
+            tr.querySelector(".var-size").name = `Distributions[${i}].Size`;
+            tr.querySelector(".var-qty").name = `Distributions[${i}].PlannedQty`;
+        });
+        calculateSummary();
+    }
+
+    function calculateSummary() {
+        const qtys = document.querySelectorAll(".var-qty");
+        const cap = Math.max(1, parseInt(document.getElementById("BagCapacity").value, 10) || 50);
+
+        let kompleMinutes = 0;
+        let komplePartsCount = 0;
+        orderComponents.forEach(c => {
+            kompleMinutes += (c.multiplier * c.minutes);
+            komplePartsCount += c.multiplier;
+        });
+
+        const kompleText = formatDakika(kompleMinutes);
+        document.getElementById("lblAutoKompleMinutes").textContent = `${kompleText} / komple`;
+        document.getElementById("lblAutoKompleParts").textContent = `${komplePartsCount} parça toplamı`;
+        document.getElementById("badgeComponentCount").textContent = `1 Komple = ${kompleText} (${komplePartsCount} Parça)`;
+        document.getElementById("lblUnitKompleMin").textContent = kompleText;
+
+        let totalQty = 0;
+        let totalBags = 0;
+
+        qtys.forEach(inp => {
+            const q = parseInt(inp.value, 10) || 0;
+            totalQty += q;
+            if (q > 0) totalBags += Math.ceil(q / cap);
+        });
+
+        const machines = Math.max(1, MACHINE_COUNT || 8);
+        const parallelHours = (totalQty * kompleMinutes) / 60 / machines;
+
+        document.getElementById("lblTotalQty").textContent = totalQty.toLocaleString("tr-TR");
+        document.getElementById("lblTotalBags").textContent = totalBags.toLocaleString("tr-TR");
+        document.getElementById("lblTargetHours").textContent = totalQty > 0 ? formatIsYuku(parallelHours) : "0 dk";
+
+        const sampleQty = totalQty > 0 ? totalQty : 100;
+        const breakdownEl = document.getElementById("lblComponentBreakdown");
+        const pillsHtml = orderComponents.map(c => {
+            const partTotal = sampleQty * c.multiplier;
+            const multTag = c.multiplier > 1 ? ` <span class="text-primary fw-bold">(${c.multiplier}x)</span>` : "";
+            return `<span class="badge bg-white text-dark border fw-normal px-2 py-1">${c.name}${multTag}: <strong>${partTotal.toLocaleString("tr-TR")} adet</strong></span>`;
+        }).join(" ");
+
+        breakdownEl.innerHTML = `
+            <span class="fw-semibold text-dark"><i class="bi bi-diagram-3 text-primary me-1"></i>${sampleQty.toLocaleString("tr-TR")} Komple İçin Üretilecek Parça Adetleri:</span>
+            ${pillsHtml}
+        `;
+    }
+</script>
+}

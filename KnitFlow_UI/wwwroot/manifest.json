@@ -1,0 +1,19 @@
+{
+  "name": "Güldaş Triko — Üretim Takip",
+  "short_name": "Güldaş Triko",
+  "description": "Güldaş Triko atölye üretim ve paketleme takip sistemi",
+  "start_url": "/login",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#a0512f",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/assets/logo-mark.png",
+      "sizes": "200x200",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

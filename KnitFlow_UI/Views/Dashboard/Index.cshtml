@@ -1,0 +1,377 @@
+﻿@model KnitFlow_UI.Models.DashboardViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Admin Dashboard";
+    ViewData["TopTitle"] = "Yönetim Paneli";
+}
+
+@if (ViewBag.ApiWarning != null)
+{
+    <div class="alert alert-warning small mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i> @ViewBag.ApiWarning
+    </div>
+}
+
+<!-- Durum Bilgisi -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card p-3 d-flex flex-row justify-content-between align-items-center flex-wrap gap-2" style="box-shadow: var(--neu-pressed-sm) !important;">
+            <div>
+                <h6 class="m-0 fw-bold">Fabrika Durumu: Aktif</h6>
+                <p class="text-muted small mb-0">Üretim ve paketleme hatları 7/24 iki vardiya düzeninde çalışıyor.</p>
+            </div>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <a asp-controller="Settings" asp-action="Index" class="badge bg-primary-light badge-custom text-decoration-none">
+                    <i class="bi bi-sliders"></i> @Model.Settings.MachineCount Makine &bull; @Model.Settings.DailyWorkHours.ToString("0.#") Saat/Gün
+                </a>
+                <span class="badge bg-success-light badge-custom"><i class="bi bi-circle-fill"></i> Sistem Çevrimiçi</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- KPI Kartları -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small fw-medium">Aktif Sipariş</span>
+                <span class="bg-primary-light p-2 rounded-circle d-flex align-items-center"><i class="bi bi-file-earmark-text"></i></span>
+            </div>
+            <h3 class="fw-bold m-0">@Model.ActiveOrderCount</h3>
+            <span class="text-muted small mt-1">Üretimde / Bekliyor</span>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small fw-medium">Bugün Paketlenen</span>
+                <span class="bg-success-light p-2 rounded-circle d-flex align-items-center text-success"><i class="bi bi-box-seam"></i></span>
+            </div>
+            <h3 class="fw-bold m-0">@Model.TodayPackedQty</h3>
+            <span class="text-muted small mt-1">Adet ürün</span>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small fw-medium">Tamamlanan</span>
+                <span class="bg-success-light p-2 rounded-circle d-flex align-items-center text-success"><i class="bi bi-check2-circle"></i></span>
+            </div>
+            <h3 class="fw-bold m-0">@Model.CompletedOrderCount</h3>
+            <span class="text-muted small mt-1">Sipariş teslim edildi</span>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small fw-medium">Aktif Operatör</span>
+                <span class="bg-primary-light p-2 rounded-circle d-flex align-items-center"><i class="bi bi-people"></i></span>
+            </div>
+            <h3 class="fw-bold m-0">@Model.ActiveOperatorCount</h3>
+            <span class="text-muted small mt-1">Vardiyadaki personel</span>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small fw-medium">Paketlenen Çuval</span>
+                <span class="bg-primary-light p-2 rounded-circle d-flex align-items-center"><i class="bi bi-archive"></i></span>
+            </div>
+            <h3 class="fw-bold m-0">@Model.TodayCompletedBags</h3>
+            <span class="text-muted small mt-1">Çuval kapatıldı</span>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small fw-medium">Vardiya Verimi</span>
+                <span class="bg-primary-light p-2 rounded-circle d-flex align-items-center"><i class="bi bi-lightning-charge"></i></span>
+            </div>
+            <h3 class="fw-bold m-0 text-primary">@Model.ShiftEfficiencyPercent.ToString("0.#")%</h3>
+            <span class="text-muted small mt-1">Hedef / Fiili süre</span>
+        </div>
+    </div>
+</div>
+
+<!-- EKSİK / FAZLA VE YAKLAŞAN TERMİNLER -->
+<div class="row g-4 mb-4">
+    <!-- Son Paketlerde Eksik / Fazla Bildirimleri -->
+    <div class="col-12 col-xl-7">
+        <div class="card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                    <h5 class="fw-bold m-0">Son Paketlerde Eksik / Fazla Bildirimleri</h5>
+                    <p class="text-muted small mb-0">Yalnızca planlanan adetten eksik veya fazla çıkan son paketler</p>
+                </div>
+                <a asp-controller="Reports" asp-action="Index" class="btn btn-outline-primary btn-sm">Tüm Raporlar</a>
+            </div>
+
+            @if (Model.RecentDeviations.Count == 0)
+            {
+                <div class="text-muted small py-4 text-center">
+                    <i class="bi bi-check-circle me-1 text-success"></i> Eksik veya fazla bildirimli çuval bulunmuyor.
+                </div>
+            }
+            else
+            {
+                <!-- Masaüstü Tablo -->
+                <div class="table-responsive d-none d-md-block">
+                    <table class="table align-middle m-0" style="font-size: 14px;">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Sipariş</th>
+                                <th>Renk / Beden</th>
+                                <th class="text-end">Plan</th>
+                                <th class="text-end">Gerçek</th>
+                                <th>Fark</th>
+                                <th>Operatör Notu</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.RecentDeviations)
+                            {
+                                <tr>
+                                    <td>
+                                        <a asp-controller="Orders" asp-action="Detail" asp-route-id="@item.OrderNo" class="fw-bold text-dark text-decoration-none">
+                                            ORD-@(item.OrderNo)
+                                        </a>
+                                    </td>
+                                    <td>@item.VariantLabel</td>
+                                    <td class="text-end text-muted">@item.PlannedQty</td>
+                                    <td class="text-end fw-bold">@item.ActualQty</td>
+                                    <td>
+                                        @if (item.Diff < 0)
+                                        {
+                                            <span class="qty-diff qty-diff-under">@item.Diff eksik</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="qty-diff qty-diff-over">+@item.Diff fazla</span>
+                                        }
+                                    </td>
+                                    <td class="small text-muted fst-italic">
+                                        @(string.IsNullOrWhiteSpace(item.DeviationNote) ? "-" : item.DeviationNote)
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Mobil Kartlar -->
+                <div class="d-md-none d-flex flex-column gap-2">
+                    @foreach (var item in Model.RecentDeviations)
+                    {
+                        <div class="p-3 rounded-3" style="background-color: var(--neu-base); box-shadow: var(--neu-flat-sm);">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <a asp-controller="Orders" asp-action="Detail" asp-route-id="@item.OrderNo" class="fw-bold text-dark text-decoration-none fs-6">
+                                    ORD-@(item.OrderNo)
+                                </a>
+                                @if (item.Diff < 0)
+                                {
+                                    <span class="qty-diff qty-diff-under">@item.Diff eksik</span>
+                                }
+                                else
+                                {
+                                    <span class="qty-diff qty-diff-over">+@item.Diff fazla</span>
+                                }
+                            </div>
+                            <div class="text-muted small mb-2">@item.VariantLabel</div>
+                            <div class="p-2 rounded-3 my-1" style="background-color: var(--neu-base); box-shadow: var(--neu-pressed-sm);">
+                                <div class="row g-1 text-center small">
+                                    <div class="col-6">
+                                        <span class="text-muted d-block" style="font-size: 11px;">Plan</span>
+                                        <strong class="text-dark">@item.PlannedQty</strong>
+                                    </div>
+                                    <div class="col-6 border-start">
+                                        <span class="text-muted d-block" style="font-size: 11px;">Gerçek</span>
+                                        <strong class="text-dark">@item.ActualQty</strong>
+                                    </div>
+                                </div>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(item.DeviationNote))
+                            {
+                                <div class="small text-muted fst-italic mt-2">
+                                    <i class="bi bi-chat-left-text me-1"></i> @item.DeviationNote
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Yaklaşan Terminler -->
+    <div class="col-12 col-xl-5">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-3">Yaklaşan Terminler</h5>
+            @if (Model.UpcomingDeadlines.Count == 0)
+            {
+                <div class="text-muted small py-4 text-center">Aktif sipariş bulunmuyor.</div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var order in Model.UpcomingDeadlines)
+                    {
+                        var badgeClass = "bg-primary-light";
+                        var badgeText = $"{order.DaysLeft} Gün Kaldı";
+
+                        if (order.DaysLeft < 0)
+                        {
+                            badgeClass = "bg-danger-light text-danger";
+                            badgeText = $"{Math.Abs(order.DaysLeft)} Gün Gecikti";
+                        }
+                        else if (order.DaysLeft == 0)
+                        {
+                            badgeClass = "bg-danger-light text-danger";
+                            badgeText = "Bugün Termin";
+                        }
+                        else if (order.DaysLeft <= 3)
+                        {
+                            badgeClass = "bg-danger-light text-danger";
+                        }
+                        else if (order.DaysLeft <= 7)
+                        {
+                            badgeClass = "bg-warning-light text-warning";
+                        }
+
+                        <div class="d-flex align-items-center justify-content-between p-2 border-bottom">
+                            <div>
+                                <a asp-controller="Orders" asp-action="Detail" asp-route-id="@order.OrderNo" class="fw-bold small text-dark text-decoration-none">
+                                    ORD-@(order.OrderNo) - @order.CostomerName
+                                </a>
+                                <div class="text-muted small">@order.OrderName</div>
+                            </div>
+                            <span class="badge @badgeClass badge-custom">@badgeText</span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- SON LOGLAR VE SON KAPATILAN PAKETLER -->
+<div class="row g-4">
+    <!-- Son Sistem Logları -->
+    <div class="col-12 col-xl-6">
+        <div class="card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h5 class="fw-bold m-0">Son Sistem Logları</h5>
+                <a asp-controller="Logs" asp-action="Index" class="btn btn-outline-primary btn-sm">Tümünü Gör</a>
+            </div>
+
+            @if (Model.RecentLogs.Count == 0)
+            {
+                <div class="text-muted small py-4 text-center">Henüz log kaydı yok.</div>
+            }
+            else
+            {
+                <!-- Masaüstü -->
+                <div class="table-responsive d-none d-md-block">
+                    <table class="table align-middle m-0" style="font-size: 14px;">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Kim</th>
+                                <th>İşlem</th>
+                                <th>Tarih</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var log in Model.RecentLogs)
+                            {
+                                var iconClass = "bi-info-circle-fill text-primary";
+                                if (log.LogType == "Danger") { iconClass = "bi-exclamation-octagon-fill text-danger"; }
+                                else if (log.LogType == "Warning") { iconClass = "bi-exclamation-triangle-fill text-warning"; }
+                                else if (log.LogType == "Success") { iconClass = "bi-check-circle-fill text-success"; }
+
+                                <tr>
+                                    <td><span class="fw-bold">@log.UserFullName</span></td>
+                                    <td><i class="bi @iconClass me-1"></i> @log.Message</td>
+                                    <td class="text-muted small text-nowrap">@log.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Mobil -->
+                <div class="d-md-none d-flex flex-column gap-2">
+                    @foreach (var log in Model.RecentLogs)
+                    {
+                        var iconClass = "bi-info-circle-fill text-primary";
+                        if (log.LogType == "Danger") { iconClass = "bi-exclamation-octagon-fill text-danger"; }
+                        else if (log.LogType == "Warning") { iconClass = "bi-exclamation-triangle-fill text-warning"; }
+                        else if (log.LogType == "Success") { iconClass = "bi-check-circle-fill text-success"; }
+
+                        <div class="p-2 border-bottom">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold small text-dark"><i class="bi bi-person me-1 text-primary"></i>@log.UserFullName</span>
+                                <span class="text-muted small" style="font-size: 11px;">@log.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</span>
+                            </div>
+                            <div class="small text-muted">
+                                <i class="bi @iconClass me-1"></i> @log.Message
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Son Kapatılan Paketler -->
+    <div class="col-12 col-xl-6">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-3">Son Kapatılan Paketler</h5>
+            @if (Model.RecentClosedBags.Count == 0)
+            {
+                <div class="text-muted small py-4 text-center">Henüz kapatılan paket bulunmuyor.</div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var bag in Model.RecentClosedBags)
+                    {
+                        var saat = bag.CompletedAt.HasValue
+                            ? bag.CompletedAt.Value.ToLocalTime().ToString("HH:mm")
+                            : "-";
+
+                        <div class="d-flex align-items-center justify-content-between p-2 border-bottom gap-2">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="bg-success-light rounded p-2 text-success">
+                                    <i class="bi bi-box-seam fs-4"></i>
+                                </div>
+                                <div>
+                                    <div class="fw-bold small">
+                                        BAG-@(bag.OrderNo)-@(bag.BagNo.ToString("D2"))
+                                        <span class="text-muted fw-normal">(ORD-@(bag.OrderNo))</span>
+                                    </div>
+                                    <div class="text-muted small">
+                                        @bag.VariantLabel &bull; @bag.ActualQty Adet
+                                        @if (bag.Diff < 0)
+                                        {
+                                            <span class="text-under fw-semibold">(@bag.Diff)</span>
+                                        }
+                                        else if (bag.Diff > 0)
+                                        {
+                                            <span class="text-over fw-semibold">(+@bag.Diff)</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="badge bg-success-light badge-custom text-nowrap"><i class="bi bi-check-lg"></i> Bitti (@saat)</span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,363 @@
+﻿@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="description" content="Güldaş Triko — İstanbul Güngören'de fason triko dokuma ve çuvallama atölyesi. Numuneye sadık, ipliğe saygılı, termine sadık üretim.">
+    <title>Güldaş Triko — Fason Triko Dokuma Atölyesi</title>
+    <link rel="icon" type="image/png" href="~/assets/logo-mark.png">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="~/css/style.css" rel="stylesheet" asp-append-version="true">
+</head>
+<body>
+
+    <!-- 1. Üst Menü -->
+    <header class="site-nav" id="siteNav">
+        <div class="container">
+            <div class="nav-inner">
+                <a class="brand" asp-controller="Home" asp-action="Index" aria-label="Güldaş Triko ana sayfa">
+                    <img src="~/assets/logo-mark.png" alt="">
+                    <span class="brand-name">Güldaş</span>
+                    <span class="brand-sub">Triko</span>
+                </a>
+
+                <ul class="site-links">
+                    <li><a href="#about">Atölye</a></li>
+                    <li><a href="#services">İşlerimiz</a></li>
+                    <li><a href="#process">Süreç</a></li>
+                    <li><a href="#contact">İletişim</a></li>
+                </ul>
+
+                <a href="#contact" class="btn btn-primary btn-sm nav-cta">
+                    Teklif Alın <i class="bi bi-arrow-right"></i>
+                </a>
+
+                <button class="nav-toggle" id="navToggle" type="button" aria-label="Menüyü aç" aria-expanded="false">
+                    <span></span><span></span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Mobil tam ekran menü -->
+    <nav class="mobile-menu" id="mobileMenu" aria-label="Mobil menü">
+        <a class="m-link" href="#about">Atölye <i class="bi bi-arrow-up-right"></i></a>
+        <a class="m-link" href="#services">İşlerimiz <i class="bi bi-arrow-up-right"></i></a>
+        <a class="m-link" href="#process">Süreç <i class="bi bi-arrow-up-right"></i></a>
+        <a class="m-link" href="#contact">İletişim <i class="bi bi-arrow-up-right"></i></a>
+        <div class="mt-auto d-grid gap-2 pt-4">
+            <a href="tel:+905303243099" class="btn btn-primary btn-lg"><i class="bi bi-telephone"></i> Hemen Arayın</a>
+            <a href="https://wa.me/905303243099" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-lg"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+        </div>
+    </nav>
+
+    <main>
+        <!-- 2. Hero -->
+        <section class="hero" id="hero">
+            <div class="container">
+                <div class="row align-items-center g-5">
+                    <div class="col-12 col-lg-7">
+                        <span class="eyebrow reveal">Fason Triko Dokuma · İstanbul</span>
+                        <h1 class="display-title mt-4 reveal">
+                            Numuneye sadık,<br>
+                            ipliğe <em>saygılı</em> dokuma.
+                        </h1>
+                        <p class="lead-text reveal">
+                            Kazak, hırka, süveter ve özel desenli ürünlerin fason dokuma ve çuvallama işlerini;
+                            ipliğinizi ziyan etmeden, verdiğimiz söze uygun teslim ediyoruz.
+                        </p>
+                        <div class="hero-actions reveal">
+                            <a href="#contact" class="btn btn-primary btn-lg">Teklif Alın <i class="bi bi-arrow-right"></i></a>
+                            <a href="#services" class="btn btn-outline-secondary btn-lg">İşlerimizi İnceleyin</a>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-lg-5 d-none d-md-block">
+                        <div class="hero-mark reveal">
+                            <img src="~/assets/logo-mark.png" alt="Güldaş Triko">
+                            <div class="caption">
+                                <span>Güngören / İstanbul</span>
+                                <span>Fason Dokuma</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- İlkeler -->
+                <div class="principles mt-5 pt-lg-4 reveal">
+                    <div class="principle">
+                        <h3>Usta işçilik</h3>
+                        <p>Yılların tezgâh ve desen tecrübesi.</p>
+                    </div>
+                    <div class="principle">
+                        <h3>Numuneye uyum</h3>
+                        <p>Modele ve ölçüye birebir sadakat.</p>
+                    </div>
+                    <div class="principle">
+                        <h3>Termine sadakat</h3>
+                        <p>Söz verilen günde eksiksiz sevkiyat.</p>
+                    </div>
+                    <div class="principle">
+                        <h3>Şeffaf sayım</h3>
+                        <p>Çuval bazlı net adet ve iplik farkı.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. Atölye -->
+        <section class="section section-alt" id="about">
+            <div class="container">
+                <div class="row g-5">
+                    <div class="col-12 col-lg-5">
+                        <span class="eyebrow reveal">Atölyemiz</span>
+                        <h2 class="section-title mt-4 reveal">Gereksiz iddia yok.<br><em>Temiz</em> dokuma var.</h2>
+                    </div>
+                    <div class="col-12 col-lg-6 offset-lg-1">
+                        <p class="lead-text reveal mb-4">
+                            Güldaş Triko, tekstil üreticileri ve markalar için güvenilir bir fason dokuma ortağıdır.
+                            Her parti ipliğin gramajına, tansiyonuna ve desen uyumuna özen gösterir; eksik ya da
+                            fazlayı müşterimizle açıkça paylaşırız.
+                        </p>
+
+                        <ul class="std-list reveal">
+                            <li>
+                                <span class="num">01</span>
+                                <div>
+                                    <strong>İlmek kaçıksız dokuma</strong>
+                                    <span>Tezgâhtan çıkan her parça usta tarafından göz kontrolünden geçer.</span>
+                                </div>
+                            </li>
+                            <li>
+                                <span class="num">02</span>
+                                <div>
+                                    <strong>Karışmayan çuvallar</strong>
+                                    <span>Renk ve beden asla aynı çuvala karışmaz; her biri etiketle ayrılır.</span>
+                                </div>
+                            </li>
+                            <li>
+                                <span class="num">03</span>
+                                <div>
+                                    <strong>Şeffaf çuval künyesi</strong>
+                                    <span>Her çuvalda sipariş no, renk, beden ve net adet yer alır.</span>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. İşlerimiz -->
+        <section class="section" id="services">
+            <div class="container">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-5">
+                    <div>
+                        <span class="eyebrow reveal">Dokuma İşlerimiz</span>
+                        <h2 class="section-title mt-4 reveal">Tezgâhımızda<br>neler dokunur?</h2>
+                    </div>
+                    <p class="text-muted m-0 reveal" style="max-width: 360px;">
+                        Müşterilerimizin temin ettiği ipliklerle dokuduğumuz başlıca ürün grupları.
+                    </p>
+                </div>
+
+                <div class="services-grid reveal">
+                    <div class="service">
+                        <i class="bi bi-circle"></i>
+                        <h3>Kazak</h3>
+                        <p>V yaka, bisiklet yaka ve boğazlı triko kazak parçaları.</p>
+                    </div>
+                    <div class="service">
+                        <i class="bi bi-layers"></i>
+                        <h3>Hırka &amp; Ceket</h3>
+                        <p>Düğmeli, fermuarlı ve düz modeller için ön, arka ve kol dokuma.</p>
+                    </div>
+                    <div class="service">
+                        <i class="bi bi-square"></i>
+                        <h3>Süveter &amp; Yelek</h3>
+                        <p>Okul, kurum ve günlük giyim için standart veya armürlü dokuma.</p>
+                    </div>
+                    <div class="service">
+                        <i class="bi bi-flower1"></i>
+                        <h3>Özel Desen</h3>
+                        <p>Saç örgü, ajur ve jakar desenlerin numuneye göre uygulanması.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. Süreç -->
+        <section class="section pt-0" id="process">
+            <div class="container">
+                <div class="mb-5">
+                    <span class="eyebrow reveal">Süreç</span>
+                    <h2 class="section-title mt-4 reveal">İplikten çuvala<br><em>dört</em> sade adım.</h2>
+                </div>
+
+                <div class="steps reveal">
+                    <div class="step">
+                        <span class="num">01</span>
+                        <h3>Kabul</h3>
+                        <p>İplik partileri, model numunesi ve beden dağılımı teslim alınır.</p>
+                    </div>
+                    <div class="step">
+                        <span class="num">02</span>
+                        <h3>Tezgâh hazırlığı</h3>
+                        <p>Desen programı yüklenir; tansiyon ve may ayarları numuneye göre yapılır.</p>
+                    </div>
+                    <div class="step">
+                        <span class="num">03</span>
+                        <h3>Dokuma &amp; kontrol</h3>
+                        <p>Parçalar dokunurken kontrol edilir, kusurlu parçalar ayrılır.</p>
+                    </div>
+                    <div class="step">
+                        <span class="num">04</span>
+                        <h3>Çuvallama &amp; teslim</h3>
+                        <p>Fiili adet ve çuval künyesi yazılarak eksiksiz teslim edilir.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. Dijital Çuval Takip -->
+        <section class="section pt-0">
+            <div class="container">
+                <div class="feature-panel reveal">
+                    <div class="row align-items-center g-5">
+                        <div class="col-12 col-lg-6">
+                            <span class="eyebrow">Atölye İçi Takip</span>
+                            <h2 class="section-title mt-4 mb-4">Her çuval,<br><em>kayıt altında.</em></h2>
+                            <p class="text-muted mb-4" style="max-width: 460px;">
+                                Dijital takip sistemimizle hangi siparişin kaç adet dokunduğunu, hangi çuvalda hangi
+                                renk ve bedenin olduğunu anlık olarak kaydediyoruz.
+                            </p>
+                            <ul class="check-list mb-4">
+                                <li><i class="bi bi-check2"></i>İplik eksik ya da fazla gelirse net adet anında künyeye işlenir.</li>
+                                <li><i class="bi bi-check2"></i>Teslimatta çuval listesi ve adet dökümü verilir.</li>
+                            </ul>
+                            <a href="#contact" class="btn btn-outline-secondary">
+                                Bizimle Çalışın <i class="bi bi-arrow-right"></i>
+                            </a>
+                        </div>
+
+                        <div class="col-12 col-lg-6">
+                            <div class="tag-card">
+                                <div class="tag-head">
+                                    <span class="fw-semibold">Örnek Çuval Künyesi</span>
+                                    <span class="badge bg-success-light badge-custom"><i class="bi bi-circle-fill"></i> Örnek</span>
+                                </div>
+                                <dl>
+                                    <div class="row-kv"><dt>Sipariş</dt><dd>Örnek Tekstil · ORD-101</dd></div>
+                                    <div class="row-kv"><dt>Model</dt><dd>V Yaka Kazak</dd></div>
+                                    <div class="row-kv"><dt>Renk / Beden</dt><dd>Siyah / M</dd></div>
+                                    <div class="row-kv"><dt>Parti · Çuval</dt><dd>PRT-01 · #01</dd></div>
+                                    <div class="row-kv align-items-end pt-3"><dt>Net adet</dt><dd class="qty">50</dd></div>
+                                </dl>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. İletişim -->
+        <section class="section pt-0" id="contact">
+            <div class="container">
+                <div class="row g-5">
+                    <div class="col-12 col-lg-5">
+                        <span class="eyebrow reveal">İletişim</span>
+                        <h2 class="section-title mt-4 mb-4 reveal">Bir sonraki işiniz<br>için <em>konuşalım.</em></h2>
+                        <p class="text-muted mb-4 reveal">
+                            Tezgâh müsaitliği, numune danışmanlığı veya fason iş teklifi için atölyemize uğrayın ya da bize ulaşın.
+                        </p>
+
+                        <ul class="contact-list reveal">
+                            <li>
+                                <div class="label">Adres</div>
+                                <div class="value">Yayla Sk. No: 3-5B, Gençosman<br>34165 Güngören / İstanbul</div>
+                            </li>
+                            <li>
+                                <div class="label">Telefon · WhatsApp</div>
+                                <a class="value" href="tel:+905303243099">0530 324 30 99</a>
+                            </li>
+                            <li>
+                                <div class="label">E-posta</div>
+                                <a class="value" href="mailto:info@guldastriko.com">info@guldastriko.com</a>
+                            </li>
+                        </ul>
+
+                        <div class="d-flex flex-wrap gap-2 mt-4 reveal">
+                            <a href="tel:+905303243099" class="btn btn-primary"><i class="bi bi-telephone"></i> Hemen Arayın</a>
+                            <a href="https://wa.me/905303243099" target="_blank" rel="noopener" class="btn btn-outline-secondary"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-lg-6 offset-lg-1">
+                        <div class="map-frame">
+                            <iframe title="Güldaş Triko Atölye Konumu"
+                                    src="https://maps.google.com/maps?q=41.029742,28.878558&amp;hl=tr&amp;z=17&amp;output=embed"
+                                    allowfullscreen=""
+                                    loading="lazy"
+                                    referrerpolicy="no-referrer-when-downgrade"></iframe>
+                        </div>
+                        <a href="https://www.google.com/maps/dir/?api=1&amp;destination=41.029742,28.878558" target="_blank" rel="noopener noreferrer"
+                           class="d-inline-flex align-items-center gap-2 mt-3 text-dark small fw-medium">
+                            Yol tarifi al <i class="bi bi-arrow-up-right"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 8. Footer -->
+    <footer class="site-footer">
+        <div class="container">
+            <div class="row g-5">
+                <div class="col-12 col-md-5">
+                    <a class="brand mb-3" asp-controller="Home" asp-action="Index">
+                        <img src="~/assets/logo-mark.png" alt="">
+                        <span class="brand-name">Güldaş</span>
+                        <span class="brand-sub">Triko</span>
+                    </a>
+                    <p class="text-muted small mt-3 mb-0" style="max-width: 320px;">
+                        Fason triko dokuma ve çuvallama atölyesi. Numunenize sadık, ipliğinizi koruyan usta işçilik.
+                    </p>
+                </div>
+
+                <div class="col-5 col-md-3 pe-3">
+                    <h4>Sayfalar</h4>
+                    <ul>
+                        <li><a href="#about">Atölye</a></li>
+                        <li><a href="#services">İşlerimiz</a></li>
+                        <li><a href="#process">Süreç</a></li>
+                        <li><a href="#contact">İletişim</a></li>
+                    </ul>
+                </div>
+
+                <div class="col-7 col-md-4 border-start ps-4">
+                    <h4>İletişim</h4>
+                    <ul>
+                        <li><a href="#contact">Güngören / İstanbul</a></li>
+                        <li><a href="tel:+905303243099">0530 324 30 99</a></li>
+                        <li><a href="mailto:info@guldastriko.com">info@guldastriko.com</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                <span>&copy; 2026 Güldaş Triko. Tüm hakları saklıdır.</span>
+                <span>Güngören / İstanbul</span>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/app.js"></script>
+</body>
+</html>
