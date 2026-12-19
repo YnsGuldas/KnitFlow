@@ -1,5 +1,5 @@
-﻿using System.Net.Http.Headers;
-using System.Net.Http.Json;
+﻿using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 
 namespace KnitFlow_UI.Services
@@ -39,7 +39,32 @@ namespace KnitFlow_UI.Services
                 client.DefaultRequestHeaders.Authorization =
                     new AuthenticationHeaderValue("Bearer", token);
             }
+            var remoteIp = _httpContextAccessor.HttpContext?.Connection.RemoteIpAddress;
+            if (remoteIp != null)
+            {
+                if(remoteIp.IsIPv4MappedToIPv6)
+                {
+                    remoteIp = remoteIp.MapToIPv4();
+                }
 
+                var clientIp = remoteIp.ToString();
+                if(clientIp == "::1")
+                {
+                    clientIp = "127.0.0.1";
+                }
+                client.DefaultRequestHeaders.TryAddWithoutValidation("X-Client-IP", clientIp);
+
+            }
+
+            var internalKey = _configuration["ApiSettings:InternalProxyKey"];
+            if (string.IsNullOrWhiteSpace(internalKey))
+            {
+                internalKey = Environment.GetEnvironmentVariable("INTERNAL_PROXY_KEY");
+            }
+            if (!string.IsNullOrWhiteSpace(internalKey))
+            {
+                client.DefaultRequestHeaders.TryAddWithoutValidation("X-Internal-Key", internalKey);
+            }
             return client;
         }
 

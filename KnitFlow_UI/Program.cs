@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using KnitFlow_UI.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
@@ -20,6 +21,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 
 var app = builder.Build();
+
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
