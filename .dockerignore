@@ -1,0 +1,10 @@
+**/.git
+**/.vs
+**/.idea
+**/.venv
+**/__pycache__
+**/bin
+**/obj
+**/.env
+*.user
+*.suo

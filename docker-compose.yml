@@ -1,0 +1,89 @@
+services:
+  db:
+    image: postgres:18
+    container_name: knitflow_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      TZ: Europe/Istanbul
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./database:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - knitflow_net
+
+  ml:
+    build:
+      context: .
+      dockerfile: KnitFlow_ML/Dockerfile
+    container_name: knitflow_ml
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      TZ: Europe/Istanbul
+    volumes:
+      - ./KnitFlow_ML/models:/app/models
+    networks:
+      - knitflow_net
+
+  api:
+    build:
+      context: .
+      dockerfile: KnitFlow_Api/Dockerfile
+    container_name: knitflow_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      ml:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      CONNECTION_STRING: Host=db;Port=5432;Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASSWORD}
+      JWT_KEY: ${JWT_KEY}
+      JWT_ISSUER: ${JWT_ISSUER}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
+      ML_SERVICE_URL: http://ml:8000
+      INTERNAL_PROXY_KEY: ${INTERNAL_PROXY_KEY}
+      TZ: Europe/Istanbul
+    networks:
+      - knitflow_net
+
+  ui:
+    build:
+      context: .
+      dockerfile: KnitFlow_UI/Dockerfile
+    container_name: knitflow_ui
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${UI_PORT:-5011}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ApiSettings__BaseUrl: http://api:8080
+      ApiSettings__InternalProxyKey: ${INTERNAL_PROXY_KEY}
+      TZ: Europe/Istanbul
+    networks:
+      - knitflow_net
+
+volumes:
+  pgdata:
+
+networks:
+  knitflow_net:
+    driver: bridge
