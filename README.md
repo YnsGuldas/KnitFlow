@@ -127,7 +127,7 @@ Python FastAPI servisi **PostgreSQL ile çift yönlü** çalışır: tamamlanan 
 
 ### 1. Projeyi Klonlayın
 ```bash
-git clone https://github.com/mrboomer44/KnitFlow.git
+git clone https://github.com/YnsGuldas/KnitFlow.git
 cd KnitFlow
 ```
 
